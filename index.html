@@ -235,6 +235,7 @@
   .zd-w{fill:var(--hatchbg);stroke:var(--obs);stroke-width:1.2;vector-effect:non-scaling-stroke}
   .zd-x{stroke:var(--hatchln);stroke-width:1;vector-effect:non-scaling-stroke}
   .zd-a,.zd-b{stroke:#5c4424;stroke-width:1.4;vector-effect:non-scaling-stroke;fill:var(--wood)} .zd-b{fill:#bfe0cd}
+  .linkbtn{border:0;background:none;padding:6px 0;font:inherit;font-weight:700;color:var(--btnink);text-decoration:underline;cursor:pointer}
   .tabpane{display:none} .tabpane.on{display:block}
 
   /* svg */
@@ -479,7 +480,7 @@
             </select>
           </div>
           <div><label for="reserve">Reserve (%)</label><input id="reserve" type="number" inputmode="decimal" data-bind="mat.reserve" data-type="num" min="0" max="40" step="1">
-            <div class="hint">Bovenop de berekende planken: voor zaagfouten en later herstel. 3–7% is gebruikelijk.</div></div>
+            <div class="hint">Bovenop de berekende planken, zodat de legger ruim zit. Gebruikelijk: 5% bij rechte planken, 10% bij visgraat. <button type="button" class="linkbtn" id="btnReserve" hidden>Gebruikelijk aanhouden</button></div></div>
           <div><label for="kerf">Zaagsnede (mm)</label><input id="kerf" type="number" inputmode="decimal" data-bind="mat.kerf" data-type="num" min="0" step="0.5"></div>
           <div class="full"><label class="check"><input type="checkbox" data-bind="mat.reuse" data-type="bool"> Restjes slim hergebruiken</label></div>
         </div>
@@ -663,7 +664,7 @@ const DEFAULT=()=>({v:2,name:'Nieuw project',front:'boven',
   plank:{L:600,B:120,voegAan:false,g:3},
   pattern:{type:'visgraat',mult:1,stagger:0.5},
   axis:{angle:90,off:0,phase:0},
-  mat:{reserve:5,reuse:true,kerf:3,speling:5,method:'click',pakStuks:0,pakM2:0,abMixed:true,plint:true,plintLen:2400,lijm:350}});
+  mat:{reserve:10,reserveAuto:true,reuse:true,kerf:3,speling:5,method:'click',pakStuks:0,pakM2:0,abMixed:true,plint:true,plintLen:2400,lijm:350}});
 const OBS_PRESETS={keukenblok:['Keukenblok',3000,620],eiland:['Kookeiland',2400,1000],trap:['Trapgat',900,2600],kolom:['Kolom',300,300],kast:['Inbouwkast',1200,600],douche:['Douchebak',900,900]};
 const LS_CUR='wb-vloerplanner-huidig',LS_PROJ='wb-vloerplanner-projecten';
 
@@ -680,6 +681,8 @@ function migrate(s){
       pick(sp,'shape',['rect','L','quad','free'],'rect');pick(sp,'corner',['rb','rt','lb','lt'],'rb');
       sp.obstacles=arr(x.obstacles,60).map(o=>like({name:'',x:0,y:0,w:0,h:0},o));
       sp.walls=arr(x.walls,120).map(w=>like({len:0,deg:0,custom:false},w));return sp;})};
+  // projecten van vóór de automatische reserve: 5 was toen de standaard, iets anders was een eigen keuze
+  const om=obj(s.mat);if(om.reserveAuto===undefined&&om.reserve!==undefined)out.mat.reserveAuto=num(om.reserve)===5;
   pick(out,'front',['boven','onder','links','rechts'],'boven');pick(out.pattern,'type',['visgraat','recht'],'visgraat');pick(out.mat,'method',['click','dryback'],'click');
   return out;
 }
@@ -1108,7 +1111,7 @@ function renderMaterial(){
   else{rows.push(['Hele planken',`${r.full.A}`]);rows.push(['Te zagen planken',`${r.cuts.A.length}`]);}
   rows.push([`Zonder hergebruik van restjes`,`${nl0(r.pess.A+r.pess.B)} st`]);
   rows.push([`Met slim hergebruik <small>(${nl0(r.pairs.length)} restjes gebruikt)</small>`,`${nl0(r.opt.A+r.opt.B)} st`]);
-  rows.push([`+ reserve ${nl0(num(mt.reserve))}%`,'']);
+  {const bs=mt.reuse?r.opt:r.pess;rows.push([`+ reserve ${nl1(num(mt.reserve))}%${mt.reuse?'':' <small>(over het aantal zonder hergebruik)</small>'}`,`+ ${nl0(r.orderTot-bs.A-bs.B)} st`]);}
   const tot=r.orderTot;
   rows.push([`<b>Bestellen</b>${vis?` <small>A ${r.order.A} · B ${r.order.B}</small>`:''}<br><small>= ${nl2(tot*pA)} m² · totaal snijverlies ${nl1(r.waste*100)}%</small>`,`${nl0(tot)} planken`,'tot']);
   let perPak=num(mt.pakStuks);if(!perPak&&num(mt.pakM2)>0)perPak=Math.max(1,Math.round(num(mt.pakM2)/pA));
@@ -1246,7 +1249,10 @@ function syncSliders(){
 /* ================= recompute ================= */
 let rafT=0;
 function schedule(){if(rafT)return;rafT=requestAnimationFrame(()=>{rafT=0;recompute();});}
+const usualReserve=()=>state.pattern.type==='visgraat'?10:5;
 function recompute(){
+  if(state.mat.reserveAuto&&state.mat.reserve!==usualReserve()){state.mat.reserve=usualReserve();syncBinds(['mat.reserve']);}
+  $('btnReserve').hidden=state.mat.reserveAuto||num(state.mat.reserve)===usualReserve();
   geo=buildGeometry();
   res=analyse(state.axis,true);
   renderPlan();renderKpis();renderSpaceInfo();renderPatternInfo();renderUitzet();renderMaterial();renderPrint();renderZaag();syncSliders();
@@ -1270,13 +1276,14 @@ function syncBinds(only){
 document.addEventListener('input',e=>{
   const el=e.target;if(!el.dataset||!el.dataset.bind)return;
   let v=el.type==='checkbox'?el.checked:el.value;if(el.dataset.type==='num')v=num(v);
-  setPath(el.dataset.bind,v);
+  setPath(el.dataset.bind,v);if(el.dataset.bind==='mat.reserve')state.mat.reserveAuto=false;
   if(el.dataset.bind.startsWith('plank.')){const ps=$('preset'),k=`${state.plank.L},${state.plank.B}`;ps.value=[...ps.options].some(o=>o.value===k)?k:'custom';}
   schedule();
 });
 $('preset').addEventListener('change',e=>{if(e.target.value==='custom')return;const [l,b]=e.target.value.split(',').map(Number);state.plank.L=l;state.plank.B=b;
   if(l/b<3&&state.pattern.type==='visgraat'){state.pattern.type='recht';state.pattern.stagger=l===b?0:0.5;toast('Patroon op “rechte planken / tegels” gezet');}
   syncBinds();schedule();});
+$('btnReserve').addEventListener('click',()=>{state.mat.reserveAuto=true;recompute();});
 $('projName').addEventListener('input',e=>{state.name=e.target.value;save();});
 $('offR').addEventListener('input',e=>{state.axis.off=num(e.target.value);syncBinds(['axis.off']);schedule();});
 $('phR').addEventListener('input',e=>{state.axis.phase=num(e.target.value);syncBinds(['axis.phase']);schedule();});
