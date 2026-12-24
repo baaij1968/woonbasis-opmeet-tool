@@ -9,6 +9,7 @@ Open `index.html` in een browser (ook op telefoon). Geen installatie, geen inter
 - **Echte snij-analyse**: elke plank wordt tegen de plattegrond geknipt → hele planken, zaagstukken, snippers, A/B-aantallen, hergebruik van restjes.
 - **Uitzetten**: hartlijn, puntlijn, eerste punt en maten vanaf een echte muur; slim optimaliseren.
 - **Materiaal**: bestellijst met pakken, plinten, ondervloer/lijm, profielen.
+- **3D-beeld**: de berekende vloer in de kamer, van boven of rondlopend, met houtkleur en wandkleur. Werkt zonder internet.
 - **Zaaglijst**: elk zaagstuk genummerd op de tekening, met zaagmaten per plank en welk restje waar terugkomt; ook af te drukken.
 - Projecten bewaren, export/import, deel-link, afdrukken.
 
