@@ -5,6 +5,7 @@ Open `index.html` in een browser (ook op telefoon). Geen installatie, geen inter
 - **Ruimtes**: rechthoek, L-vorm, scheve vierhoek (4 muren + diagonaal) of vrije vorm (muur voor muur). Meerdere ruimtes (woonkamer, gang, keuken…) vormen samen één vloer; het patroon loopt overal door.
 - **Plattegrond inladen**: foto, afbeelding of pdf; schaal zetten met een bekende maat, hoeken aantikken en daarna op locatie per muur nameten. Een pdf openen vraagt internet.
 - **Uitsparingen**: keukenblok, kookeiland, trapgat, kolom… tellen niet mee in m² en plinten.
+- **Deuren en doorgangen**: op de muur zetten en verslepen; tellen mee voor plinten en dorpels, ook aan de andere kant van de muur, en zijn te zien in 3D.
 - **Patronen**: visgraat enkel/dubbel/driedubbel, rechte planken (½, ⅓, ¼ verband), tegels.
 - **Echte snij-analyse**: elke plank wordt tegen de plattegrond geknipt → hele planken, zaagstukken, snippers, A/B-aantallen, hergebruik van restjes.
 - **Uitzetten**: hartlijn, puntlijn, eerste punt en maten vanaf een echte muur; slim optimaliseren.
