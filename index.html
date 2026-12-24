@@ -441,7 +441,7 @@
             <li>De vloer wordt <b>echt opgebouwd</b>: elke plank van het patroon wordt geometrisch tegen elke ruimte geknipt (min. keukenblokken, trapgaten…). Wat binnen valt telt; hele planken, zaagstukken en snippers volgen daar exact uit.</li>
             <li><b>Visgraat:</b> één baan breed <code>(L+v)·√2 ÷ 2</code>, startbanen samen <code>(2L+B+v)÷√2</code>; puntritme <code>(B+v)·√2</code>. Werkt voor elke verhouding L:B.</li>
             <li><b>Puntlijn</b> ligt <code>(B+v) ÷ (2·√2)</code> naast de hartlijn. Meet en centreer naar de hartlijn, leg de punten tegen de puntlijn.</li>
-            <li><b>Hergebruik:</b> een gezaagde plank levert hooguit twee bruikbare stukken. De tool koppelt per type (A met A, B met B) restjes die samen in één plank passen, inclusief zaagsnede. Dat is een <i>optimistische</i> ondergrens — daarom de reserve.</li>
+            <li><b>Hergebruik:</b> een gezaagde plank levert hooguit twee bruikbare stukken. De tool koppelt twee stukken alleen als ze hetzelfde type zijn (A met A, B met B) en met hun echte vorm, plus zaagsnede, naast elkaar in één plank passen. Elk stuk houdt zijn eigen plek in de plank, zodat de klikranden kloppen. Alleen bij dryback mag een restje een halve slag gedraaid worden.</li>
             <li><b>Snipper</b> = stuk kleiner dan 6% van een plank, of smaller dan 25 mm / korter dan 60 mm. Lastig te zagen en te verlijmen; schuif de hartlijn tot er zo min mogelijk zijn.</li>
           </ul>
         </details>
@@ -552,6 +552,54 @@ function clipSH(subject,clip){
   }
   return out;
 }
+/* Kruisen of raken twee niet-aangrenzende muren elkaar? Dan is het geen geldige ruimte. */
+function selfCrosses(p){
+  const n=p.length,o=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+    const a=p[i],b=p[(i+1)%n],c=p[j],d=p[(j+1)%n];
+    if(j===i+1||(i===0&&j===n-1)){ // aangrenzend: alleen fout als de muur over zichzelf terugloopt
+      const m=j===i+1?b:a,u=sub(j===i+1?a:b,m),v=sub(j===i+1?d:c,m);
+      if(Math.abs(u[0]*v[1]-u[1]*v[0])<1e-6*vlen(u)*vlen(v)&&dot(u,v)>0)return true;continue;}
+    const d1=o(a,b,c),d2=o(a,b,d),d3=o(c,d,a),d4=o(c,d,b);
+    if(((d1>0)!==(d2>0))&&((d3>0)!==(d4>0)))return true;
+    if(Math.min(segDist(c,a,b),segDist(d,a,b),segDist(a,c,d),segDist(b,c,d))<0.5)return true;
+  }
+  return false;
+}
+const boxPoly=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+/* Deel van een veelhoek dat buiten alle rechthoekige uitsparingen ligt. Overlappende uitsparingen tellen zo maar één keer. */
+function minusBoxes(poly,boxes){
+  let parts=[poly];const F=1e8;
+  for(const b of boxes){const next=[];
+    for(const q of parts){if(!bbHit(bbox(q),b)){next.push(q);continue;}
+      for(const h of [boxPoly(-F,-F,b.x0,F),boxPoly(b.x1,-F,F,F),boxPoly(b.x0,-F,b.x1,b.y0),boxPoly(b.x0,b.y1,b.x1,F)]){
+        const c=clipSH(q,h);if(c.length>=3&&Math.abs(sArea(c))>=1)next.push(c);}}
+    parts=next;}
+  return parts;
+}
+function hull(pts){const p=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+  const half=q=>{const h=[];for(const x of q){while(h.length>1&&cr(h[h.length-2],h[h.length-1],x)<=1e-6)h.pop();h.push(x);}h.pop();return h;};
+  return half(p).concat(half(p.reverse()));}
+/* Kun je twee stukken met één rechte zaagsnede (breedte gap) uit elkaar halen? */
+function sawable(P,Q,gap){
+  for(const H of [P,Q])for(let i=0;i<H.length;i++){const a=H[i],b=H[(i+1)%H.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-6)continue;
+    const nx=(b[1]-a[1])/l,ny=(a[0]-b[0])/l;let p0=1e18,p1=-1e18,q0=1e18,q1=-1e18;
+    for(const v of P){const t=v[0]*nx+v[1]*ny;if(t<p0)p0=t;if(t>p1)p1=t;}
+    for(const v of Q){const t=v[0]*nx+v[1]*ny;if(t<q0)q0=t;if(t>q1)q1=t;}
+    if(q0-p1>=gap-1e-6||p0-q1>=gap-1e-6)return true;}
+  return false;
+}
+/* Zoek per zaagstuk een tweede stuk dat echt uit dezelfde plank komt. Een stuk houdt zijn eigen plek in de plank,
+   zodat klikranden en vellingkanten kloppen. Alleen bij verlijmen mag een restje een halve slag gedraaid worden. */
+function pairCuts(cuts,pi,gap,turn){
+  const s=cuts.map(c=>({c,used:false})).sort((a,b)=>b.c.f-a.c.f),pairs=[];
+  for(let i=0;i<s.length;i++){if(s[i].used)continue;
+    for(let j=i+1;j<s.length;j++){if(s[j].used||s[i].c.f+s[j].c.f>1)continue;
+      let H=s[j].c.h,ok=sawable(s[i].c.h,H,gap);
+      if(!ok&&turn){H=H.map(([x,y])=>[pi.L-x,pi.B-y]);ok=sawable(s[i].c.h,H,gap);}
+      if(ok){s[i].used=s[j].used=true;pairs.push([s[i].c.h,H]);break;}}}
+  return pairs;
+}
 function labelPoint(poly){ // benadering 'pole of inaccessibility'
   const b=bbox(poly);let best=centroid(poly),bd=-1;
   if(pip(best,poly)){bd=Math.min(...poly.map((p,i)=>segDist(best,p,poly[(i+1)%poly.length])));}
@@ -577,8 +625,22 @@ const DEFAULT=()=>({v:2,name:'Nieuw project',front:'boven',
 const OBS_PRESETS={keukenblok:['Keukenblok',3000,620],eiland:['Kookeiland',2400,1000],trap:['Trapgat',900,2600],kolom:['Kolom',300,300],kast:['Inbouwkast',1200,600],douche:['Douchebak',900,900]};
 const LS_CUR='wb-vloerplanner-huidig',LS_PROJ='wb-vloerplanner-projecten';
 
-function migrate(s){const d=DEFAULT();return {...d,...s,plank:{...d.plank,...(s.plank||{})},pattern:{...d.pattern,...(s.pattern||{})},
-  axis:{...d.axis,...(s.axis||{})},mat:{...d.mat,...(s.mat||{})},spaces:(s.spaces||[]).map(sp=>({...SPACE_DEF(),...sp,obstacles:sp.obstacles||[],walls:sp.walls||[]}))};}
+/* Deel-links en projectbestanden kunnen van iedereen komen: neem alleen bekende velden over, met het juiste type. */
+function migrate(s){
+  const d=DEFAULT(),obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},arr=(v,n)=>Array.isArray(v)?v.slice(0,n).map(obj):[];
+  const like=(def,src)=>{const o={};for(const k of Object.keys(def)){const v=src[k],t=typeof def[k];
+    o[k]=v===undefined||v===null?def[k]:t==='number'?Math.max(-1e7,Math.min(1e7,num(v))):t==='boolean'?v===true:t==='string'?String(v).slice(0,120):def[k];}return o;};
+  const pick=(o,k,list,def)=>{if(!list.includes(o[k]))o[k]=def;};
+  s=obj(s);const ids=new Set();
+  const out={v:2,name:String(s.name??d.name).slice(0,120),front:s.front,plank:like(d.plank,obj(s.plank)),pattern:like(d.pattern,obj(s.pattern)),axis:like(d.axis,obj(s.axis)),mat:like(d.mat,obj(s.mat)),
+    spaces:arr(s.spaces,60).map(x=>{const sp=like(SPACE_DEF(),x);
+      if(!/^[a-z0-9]{1,16}$/i.test(sp.id)||ids.has(sp.id))sp.id=uid();ids.add(sp.id);
+      pick(sp,'shape',['rect','L','quad','free'],'rect');pick(sp,'corner',['rb','rt','lb','lt'],'rb');
+      sp.obstacles=arr(x.obstacles,60).map(o=>like({name:'',x:0,y:0,w:0,h:0},o));
+      sp.walls=arr(x.walls,120).map(w=>like({len:0,deg:0,custom:false},w));return sp;})};
+  pick(out,'front',['boven','onder','links','rechts'],'boven');pick(out.pattern,'type',['visgraat','recht'],'visgraat');pick(out.mat,'method',['click','dryback'],'click');
+  return out;
+}
 function loadInitial(){
   try{if(location.hash.startsWith('#p=')){const s=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));history.replaceState(null,'',location.pathname+location.search);toast('Project uit deel-link geladen');return migrate(s);}}catch(e){}
   try{const s=JSON.parse(localStorage.getItem(LS_CUR));if(s&&s.spaces)return migrate(s);}catch(e){}
@@ -630,14 +692,15 @@ function shapeLocal(sp){
     let x=0,y=0;pts=[[0,0]];
     (sp.walls||[]).forEach(w=>{const r=num(w.deg)*D2R,L=P(w.len);x+=L*Math.cos(r);y-=L*Math.sin(r);pts.push([x,y]);});
     const gap=Math.hypot(x,y);
-    if(gap<1.5)pts.pop();
-    else if(pts.length>=3){
+    if(gap<=100&&pts.length>3)pts.pop(); // laatste muur loopt naar het beginpunt
+    if(gap>=1.5&&pts.length>=3){
       const deg=mod(Math.atan2(y,-x)/D2R,360);
       if(gap<=100)warn.push(`De muren sluiten op <b>${nl0(gap)} mm</b> na niet. Waarschijnlijk een kleine meetfout — de tool trekt de laatste hoek recht. Meet na als het meer dan een paar mm is.`);
       else info.push(`Laatste muur terug naar het begin (automatisch): <b>${nl0(gap)} mm</b> richting ${nl1(deg)}°.`);
     }
   }
-  if(pts.length>=3&&Math.abs(sArea(pts))<1e4)warn.push('Deze ruimte heeft (bijna) geen oppervlak.');
+  if(pts.length>=3&&selfCrosses(pts)){warn.push('De muren kruisen of raken elkaar, dus dit is nog geen gesloten ruimte. Controleer de lengtes en richtingen. De ruimte telt pas mee als de vorm klopt.');pts=[];}
+  else if(pts.length>=3&&Math.abs(sArea(pts))<1e4){warn.push('Deze ruimte heeft (bijna) geen oppervlak en telt niet mee.');pts=[];}
   return {pts,info,warn};
 }
 function rotPt(p,rot){let [x,y]=p;for(let k=0;k<mod(Math.round(rot/90),4);k++)[x,y]=[-y,x];return [x,y];}
@@ -656,14 +719,14 @@ function buildGeometry(){
     const obs=(sp.obstacles||[]).filter(o=>num(o.w)>0&&num(o.h)>0).map(o=>{
       const x=num(o.x),y=num(o.y),w=num(o.w),h=num(o.h);
       return {o,poly:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(p=>T(rotPt(p,rot)))};});
-    obs.forEach(ob=>{if(ob.poly.some(p=>!pip(plus(mul(sub(p,centroid(ob.poly)),0.98),centroid(ob.poly)),poly)))warn.push(`“${esc(ob.o.name||'Uitsparing')}” valt (deels) buiten de ruimte — controleer de positie.`);});
-    const area=Math.abs(sArea(poly)),obsA=obs.reduce((t,o)=>t+Math.abs(sArea(o.poly)),0);
+    obs.forEach(ob=>{if(ob.poly.some(p=>!pip(plus(mul(sub(p,centroid(ob.poly)),0.98),centroid(ob.poly)),poly)))warn.push(`“${esc(ob.o.name||'Uitsparing')}” valt (deels) buiten de ruimte. Alleen het deel binnen de ruimte wordt afgetrokken.`);});
+    const area=Math.abs(sArea(poly)),boxes=obs.map(o=>bbox(o.poly)),obsA=boxes.length?Math.max(0,area-minusBoxes(poly,boxes).reduce((t,q)=>t+Math.abs(sArea(q)),0)):0;
     const edges=poly.map((p,i)=>{const q=poly[(i+1)%poly.length],L=vlen(sub(q,p)),w=mul(sub(q,p),1/(L||1));
       let m=[-w[1],w[0]];const mid=mul(plus(p,q),.5);if(!pip(plus(mid,mul(m,4)),poly))m=mul(m,-1);
       return {p,q,len:L,w,m,mid,i};}).filter(e=>e.len>0.5);
     const b=bbox(poly);fb={x0:Math.min(fb.x0,b.x0),y0:Math.min(fb.y0,b.y0),x1:Math.max(fb.x1,b.x1),y1:Math.max(fb.y1,b.y1)};
     const c=centroid(poly);A+=area;cx+=c[0]*area;cy+=c[1]*area;
-    spaces.push({sp,poly,obs,bb:b,area,obsA,net:area-obsA,perim:edges.reduce((t,e)=>t+e.len,0),edges,info:sh.info,warn,c,label:labelPoint(poly)});
+    spaces.push({sp,poly,obs,boxes,bb:b,area,obsA,net:area-obsA,perim:edges.reduce((t,e)=>t+e.len,0),edges,info:sh.info,warn,c,label:labelPoint(poly)});
   }
   const ok=spaces.filter(s=>!s.bad);
   const g={spaces,ok,bb:fb,centroid:A>0?[cx/A,cy/A]:[0,0],area:A,net:ok.reduce((t,s)=>t+s.net,0),warns:[]};
@@ -679,8 +742,12 @@ function buildGeometry(){
     g.shared+=s;if(ok[i].sp.open||ok[j].sp.open)g.sharedOpen+=s;
   }
   g.behindObs=0;
-  for(const S of ok)for(const ob of S.obs){const oe=ob.poly.map((p,i)=>{const q=ob.poly[(i+1)%4],L=vlen(sub(q,p));return {p,q,len:L,w:mul(sub(q,p),1/L)};});
-    for(const e1 of S.edges)for(const e2 of oe)g.behindObs+=overlapLen(e1,e2);}
+  for(const S of ok)for(const e of S.edges){const iv=[]; // stuk muur dat achter een uitsparing zit, overlap telt één keer
+    for(const b0 of S.boxes){const b={...b0};if(Math.abs(e.w[1])<1e-3){b.y0-=8;b.y1+=8;}else if(Math.abs(e.w[0])<1e-3){b.x0-=8;b.x1+=8;}
+      let t0=0,t1=e.len;for(const [q,w,lo,hi] of [[e.p[0],e.w[0],b.x0,b.x1],[e.p[1],e.w[1],b.y0,b.y1]]){
+        if(Math.abs(w)<1e-9){if(q<=lo||q>=hi)t1=-1;}else{const u=(lo-q)/w,v=(hi-q)/w;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v));}}
+      if(t1>t0)iv.push([t0,t1]);}
+    let end=0;iv.sort((x,y)=>x[0]-y[0]).forEach(([u,v])=>{if(v>end){g.behindObs+=v-Math.max(u,end);end=v;}});}
   // wanden die (grotendeels) een open doorgang zijn: niet gebruiken als meetmuur
   for(const S of ok)for(const e of S.edges){let s=0;for(const T of ok){if(T===S||!(S.sp.open||T.sp.open))continue;for(const e2 of T.edges)s+=overlapLen(e,e2);}e.open=s>e.len*0.5;}
   // overlap-controle (steekproef)
@@ -731,9 +798,10 @@ function analyse(axis,keep){
   const pi=patternInfo(),fr=axisFrame(axis),{a,n,O}=fr,pA=pi.plankA;
   let umin=1e18,umax=-1e18,vmin=1e18,vmax=-1e18;
   for(const S of geo.ok)for(const p of S.poly){const d=sub(p,O),u=dot(d,a),v=dot(d,n);if(u<umin)umin=u;if(u>umax)umax=u;if(v<vmin)vmin=v;if(v>vmax)vmax=v;}
-  const out={pi,fr,full:{A:0,B:0},cuts:{A:[],B:[]},slivers:0,pieces:[],netCovered:0};
+  const out={pi,fr,full:{A:0,B:0},cuts:{A:[],B:[]},slivers:0,pieces:[],netCovered:0,pairs:[],pess:{A:0,B:0},opt:{A:0,B:0},order:{A:0,B:0},nCut:0,orderTot:0,waste:0};
   if(!geo.ok.length)return out;
-  const fb=geo.bb;
+  const fb=geo.bb,mg=2*(pi.L+(pi.Bu||pi.B));
+  if((umax-umin+mg)*(vmax-vmin+mg)/pA>150000){out.tooMany=true;return out;}
   for(const pk of patternPlanks(pi,{umin,umax,vmin,vmax})){
     const gp=pk.p.map(([u,v])=>[O[0]+u*a[0]+v*n[0],O[1]+u*a[1]+v*n[1]]);
     const b=bbox(gp);if(!bbHit(b,fb))continue;
@@ -741,8 +809,7 @@ function analyse(axis,keep){
     for(const S of geo.ok){
       if(!bbHit(b,S.bb))continue;
       const c=clipSH(S.poly,gp);if(c.length<3)continue;const ar=Math.abs(sArea(c));if(ar<1)continue;
-      net+=ar;pcs.push(c);
-      for(const ob of S.obs){const ob_b=bbox(ob.poly);if(!bbHit(b,ob_b))continue;const oc=clipSH(ob.poly,gp);if(oc.length>=3)net-=Math.abs(sArea(oc));}
+      for(const q of S.boxes.length?minusBoxes(c,S.boxes):[c]){net+=Math.abs(sArea(q));pcs.push(q);}
     }
     if(net<pA*0.002)continue;
     const f=Math.min(1,net/pA),isFull=f>0.995;
@@ -753,17 +820,19 @@ function analyse(axis,keep){
       let a0=1e18,a1=-1e18,s0=1e18,s1=-1e18;
       for(const c of pcs)for(const p of c){const x=dot(p,ul),y=dot(p,us);if(x<a0)a0=x;if(x>a1)a1=x;if(y<s0)s0=y;if(y>s1)s1=y;}
       sliver=f<0.06||(s1-s0)<Math.min(25,pi.B*0.3)||(a1-a0)<Math.min(60,pi.L*0.3);
-      out.cuts[pk.t].push(f);if(sliver)out.slivers++;
+      // vorm van het stuk in de plank zelf: x langs de lange kant, y langs de korte kant
+      const o0=gp[0],lx=mul(sub(pk.t==='A'?gp[1]:gp[3],o0),1/pi.L),ly=mul(sub(pk.t==='A'?gp[3]:gp[1],o0),1/pi.B);
+      out.cuts[pk.t].push({f,h:hull(pcs.flat().map(p=>{const d=sub(p,o0);return [dot(d,lx),dot(d,ly)];}))});if(sliver)out.slivers++;
     }else out.full[pk.t]++;
     out.netCovered+=net;
     if(keep)out.pieces.push({pcs,t:pk.t,zone:pk.zone,full:isFull,sliver});
   }
   // tellingen
-  const kerfF=0.01+Math.max(0,num(state.mat.kerf))/pi.L;
-  const pairs=arr=>{const s=arr.slice().sort((x,y)=>x-y);let i=0,j=s.length-1,p=0;while(i<j){if(s[i]+s[j]+kerfF<=1){p++;i++;j--;}else j--;}return s.length-p;};
+  const gap=Math.max(0,num(state.mat.kerf)),turn=state.mat.method==='dryback';
+  const prA=pairCuts(out.cuts.A,pi,gap,turn),prB=pairCuts(out.cuts.B,pi,gap,turn);out.pairs=[...prA,...prB];
   out.nCut=out.cuts.A.length+out.cuts.B.length;
   out.pess={A:out.full.A+out.cuts.A.length,B:out.full.B+out.cuts.B.length};
-  out.opt={A:out.full.A+pairs(out.cuts.A),B:out.full.B+pairs(out.cuts.B)};
+  out.opt={A:out.pess.A-prA.length,B:out.pess.B-prB.length};
   const base=state.mat.reuse?out.opt:out.pess,rf=1+Math.max(0,num(state.mat.reserve))/100;
   out.order={A:Math.ceil(base.A*rf),B:pi.kind==='visgraat'?Math.ceil(base.B*rf):0};
   out.orderTot=out.order.A+out.order.B;
@@ -902,7 +971,7 @@ function renderKpis(){
     <div class="stat chalk"><div class="lab">Bestellen</div><div class="val">${nl0(r.orderTot)} <small>planken</small></div><div class="sub">${ab}</div></div>
     <div class="stat"><div class="lab">Snijverlies (berekend)</div><div class="val">${nl1(r.waste*100)} <small>%</small></div><div class="sub">${nl0(r.nCut)} zaagstukken</div></div>
     <div class="stat ${r.slivers?'bad':''}"><div class="lab">Snippers</div><div class="val">${nl0(r.slivers)} <small>st</small></div><div class="sub">${r.slivers?'schuif de hartlijn':'netjes'}</div></div>`;
-  const gw=[...geo.warns];
+  const gw=[...geo.warns];if(r.tooMany)gw.push('Met deze maten zouden er te veel planken zijn om te berekenen. Controleer de plankmaat en de afmetingen van de ruimtes.');
   geo.spaces.forEach(S=>S.warn.forEach(w=>gw.push(`<b>${esc(S.sp.name)}:</b> ${w}`)));
   $('globalWarns').innerHTML=gw.map(w=>`<div class="warn"><span class="ic">!</span><span>${w}</span></div>`).join('');
 }
@@ -996,7 +1065,7 @@ function renderMaterial(){
   if(vis){rows.push([`Hele planken <small>(A / B)</small>`,`${r.full.A} / ${r.full.B}`]);rows.push([`Te zagen planken <small>(A / B)</small>`,`${r.cuts.A.length} / ${r.cuts.B.length}`]);}
   else{rows.push(['Hele planken',`${r.full.A}`]);rows.push(['Te zagen planken',`${r.cuts.A.length}`]);}
   rows.push([`Zonder hergebruik van restjes`,`${nl0(r.pess.A+r.pess.B)} st`]);
-  rows.push([`Met slim hergebruik <small>(optimistisch)</small>`,`${nl0(r.opt.A+r.opt.B)} st`]);
+  rows.push([`Met slim hergebruik <small>(${nl0(r.pairs.length)} restjes gebruikt)</small>`,`${nl0(r.opt.A+r.opt.B)} st`]);
   rows.push([`+ reserve ${nl0(num(mt.reserve))}%`,'']);
   const tot=r.orderTot;
   rows.push([`<b>Bestellen</b>${vis?` <small>A ${r.order.A} · B ${r.order.B}</small>`:''}<br><small>= ${nl2(tot*pA)} m² · totaal snijverlies ${nl1(r.waste*100)}%</small>`,`${nl0(tot)} planken`,'tot']);
@@ -1018,7 +1087,7 @@ function renderMaterial(){
   $('matTable').innerHTML=rows.map(([a,b,c])=>`<tr class="${c||''}"><td>${a}</td><td>${b}</td></tr>`).join('');
   let notes='';
   if(r.slivers)notes+=`<div class="warn"><span class="ic">!</span><span>${r.slivers} snippers in dit legplan. Optimaliseer de hartlijn (tab Uitzetten) voor minder verlies en minder priegelwerk.</span></div>`;
-  notes+=`<div class="note">“Met slim hergebruik” gaat ervan uit dat je afgezaagde stukken (zelfde type A/B) aan een andere muur weer gebruikt. Lukt dat niet, reken dan met de regel erboven.</div>`;
+  if(mt.reuse&&r.pairs.length)notes+=`<div class="note">Dit advies rekent erop dat ${nl0(r.pairs.length)} afgezaagde stukken elders in de vloer terugkomen. Van elk stuk is gecontroleerd dat de vorm past. Bewaar de restjes dus per type.${tot<r.pess.A+r.pess.B?` Leg je zonder restjes, dan heb je minstens <b>${nl0(r.pess.A+r.pess.B)}</b> planken nodig: zet dan “Restjes slim hergebruiken” uit.`:''}</div>`;
   $('matNotes').innerHTML=notes;
   $('lijmRow').style.display=mt.method==='dryback'?'':'none';
   res.matText=[`Bestellijst — ${state.name}`,...rows.filter(x=>x[1]).map(([a,b])=>`${a.replace(/<br>/g,' — ').replace(/<[^>]+>/g,'')}: ${b}`)].join('\n');
@@ -1027,7 +1096,7 @@ function renderPrint(){
   $('printSheet').innerHTML=`<h2>${esc(state.name)} — bestellijst</h2><table class="mat">${$('matTable').innerHTML}</table><h2>Uitzetten</h2><ol class="steps">${$('steps').innerHTML}</ol>`;
 }
 function syncSliders(){
-  const pi=res.pi,{n,a}=res.fr;let lo=1e18,hi=-1e18,ulo=1e18,uhi=-1e18;
+  const pi=res.pi,{n,a}=res.fr;if(!geo.ok.length)return;let lo=1e18,hi=-1e18,ulo=1e18,uhi=-1e18;
   for(const S of geo.ok)for(const p of S.poly){const v=dot(sub(p,geo.centroid),n);lo=Math.min(lo,v);hi=Math.max(hi,v);}
   const off=$('offR');off.min=Math.floor(Math.min(lo,num(state.axis.off)));off.max=Math.ceil(Math.max(hi,num(state.axis.off)));off.value=num(state.axis.off);
   const ph=$('phR');ph.max=Math.round(pi.tu);ph.value=mod(num(state.axis.phase),pi.tu);
