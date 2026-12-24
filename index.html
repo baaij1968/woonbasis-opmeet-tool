@@ -227,6 +227,7 @@
   .pdlg{position:fixed;inset:0;z-index:20;background:var(--paper);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)} .pdlg[hidden],.pdlg [hidden]{display:none!important}
   .phead{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)} .phead b{font-family:var(--head);font-size:18px} #pHelp{font-size:14.5px;color:var(--muted);margin-top:2px}
   .pstage{position:relative;flex:1;min-height:180px;overflow:hidden;background:#dfe5eb;touch-action:none;cursor:crosshair} .pstage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none}
+  #fPrev{display:block;width:100%;max-width:520px;border-radius:6px;border:1px solid var(--line)} .sws i.ph{background-size:cover;background-position:center} #foto3 input[type=text]{width:190px;max-width:60vw;min-height:40px} #foto3 .btn{margin:0}
   .btn3d{margin:0 0 10px}
   .stage3{position:relative;flex:1;min-height:200px;background:#dfe3e6;overflow:hidden} .stage3 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab;outline-offset:-3px} .stage3 canvas:active{cursor:grabbing}
   .top3{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none} .top3>*{pointer-events:auto} .top3 .btn,.walk3 .btn{background:var(--card)}
@@ -584,10 +585,17 @@
   <div class="foot3">
     <div class="chips" id="rooms3"></div>
     <div class="row3"><span class="lab3">Vloer</span><div class="sws" id="woods3"></div></div>
+    <div id="foto3"></div>
     <div class="row3"><span class="lab3">Wand</span><div class="sws" id="walls3"></div></div>
     <div class="row3"><label class="mini"><input type="checkbox" data-bind="look.bevel" data-type="bool"> V-groef zichtbaar</label><label class="mini">Plafond (mm) <input type="number" inputmode="numeric" data-bind="look.height" data-type="num" min="1000" max="6000" step="50"></label><button type="button" class="btn sm" id="save3">Afbeelding opslaan</button></div>
     <div class="hint" style="margin:6px 0 0">Kleuren zijn een benadering. Laat de klant altijd een echt staal zien.</div>
   </div>
+</div>
+<div id="fotoDlg" class="pdlg" role="dialog" aria-modal="true" aria-labelledby="fTitle" hidden>
+  <div class="phead"><div><b id="fTitle">Plank aanwijzen</b><div class="hint" style="margin:2px 0 0">Sleep de vier punten naar de hoeken van één plank. Scheef gefotografeerd is geen probleem, dat wordt rechtgezet.</div></div><button type="button" class="btn sm" id="fClose">Sluiten</button></div>
+  <div class="pstage" id="fStage"><svg id="fSvg"></svg><div class="ploupe" id="fLoupe" hidden></div></div>
+  <div class="pfoot"><div class="hint" id="fInfo" style="margin:0 0 6px"></div><canvas id="fPrev" aria-label="Voorbeeld van de rechtgezette plank"></canvas>
+    <div class="btnrow"><button type="button" class="btn sm go" id="fDone">Plank gebruiken</button><button type="button" class="btn sm" id="fMore">Gebruiken en nog een plank aanwijzen</button></div></div>
 </div>
 <div id="planDlg" class="pdlg" role="dialog" aria-modal="true" aria-labelledby="pTitle" hidden>
   <div class="phead"><div><b id="pTitle">Plattegrond</b><div id="pHelp"></div></div><button type="button" class="btn sm" id="pClose">Sluiten</button></div>
@@ -744,7 +752,7 @@ function migrate(s){
       pick(sp,'shape',['rect','L','quad','free'],'rect');pick(sp,'corner',['rb','rt','lb','lt'],'rb');
       sp.obstacles=arr(x.obstacles,60).map(o=>like({name:'',x:0,y:0,w:0,h:0},o));
       sp.walls=arr(x.walls,120).map(w=>like({len:0,deg:0,custom:false,ok:false},w));return sp;})};
-  pick(out.look,'wood',[...Object.keys(WOODS),'eigen'],'naturel');pick(out.look,'wall',Object.keys(WALLS),'wit');if(!/^#[0-9a-f]{6}$/i.test(out.look.custom))out.look.custom=d.look.custom;
+  if(!/^foto:[a-z0-9]{1,16}$/i.test(out.look.wood))pick(out.look,'wood',[...Object.keys(WOODS),'eigen'],'naturel');pick(out.look,'wall',Object.keys(WALLS),'wit');if(!/^#[0-9a-f]{6}$/i.test(out.look.custom))out.look.custom=d.look.custom;
   // projecten van vóór de automatische reserve: 5 was toen de standaard, iets anders was een eigen keuze
   const om=obj(s.mat);if(om.reserveAuto===undefined&&om.reserve!==undefined)out.mat.reserveAuto=num(om.reserve)===5;
   pick(out,'front',['boven','onder','links','rechts'],'boven');pick(out.pattern,'type',['visgraat','recht'],'visgraat');pick(out.mat,'method',['click','dryback'],'click');
@@ -1579,11 +1587,12 @@ in vec3 p;in vec3 n;in vec2 uv;in vec2 k;uniform mat4 M;out vec3 P;out vec3 N;ou
 const FS3=`#version 300 es
 precision highp float;in vec3 P;in vec3 N;in vec2 U;flat in vec2 K;out vec4 O;
 uniform vec3 C,wd,wl,wall;uniform vec2 plank;uniform float bevel,hgt;uniform int ns;uniform vec4 seg[48];
+precision highp sampler2DArray;uniform sampler2DArray tex;uniform int photo;uniform vec2 crop;
 float h(vec2 a){a=fract(a*vec2(.1031,.1030));a+=dot(a,a.yx+33.33);return fract((a.x+a.y)*a.x);}
 float ns2(vec2 a){vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 a){return .5*ns2(a)+.3*ns2(a*2.1+7.)+.2*ns2(a*4.3+3.);}
 void main(){
-  int kind=int(K.x+.5);vec3 V=normalize(C-P);vec3 c;float near=9.;
+  int kind=int(K.x+.5);vec2 gx=dFdx(U),gy=dFdy(U);vec3 V=normalize(C-P);vec3 c;float near=9.;
   if((kind==1||kind==2)&&dot(N,C-P)<=0.)discard;
   if(kind==0||kind==5){for(int i=0;i<ns;i++){vec2 a=seg[i].xy,b=seg[i].zw-a,q=P.xz-a;near=min(near,length(q-b*clamp(dot(q,b)/dot(b,b),0.,1.)));}}
   float ao=1.-.30*exp(-near/.22)-.10*exp(-near/.9);
@@ -1594,12 +1603,17 @@ void main(){
     float fine=ns2(vec2(U.x/45.+s,U.y/1.7+s));                            // poriën
     float ff=1.-smoothstep(.5,2.2,max(w.y,w.x/20.)),rf=1.-smoothstep(3.,14.,w.y);
     float t=.52+.55*(fig-.5)+rf*.16*(ring-.5)+ff*.22*(fine-.5)+.42*(h(vec2(s,3.))-.5);
-    c=mix(wd,wl,clamp(t,0.,1.))*(.95+.1*h(vec2(s,9.)));
+    c=mix(wd,wl,clamp(t,0.,1.))*(.95+.1*h(vec2(s,9.)));vec3 tint=vec3(1.03,1.,.96);
+    if(photo>0){ // foto van een echte plank: per plank een andere foto, halve slag gedraaid of een ander stuk
+      float fl=h(vec2(s,5.))<.5?-1.:1.;vec2 f=(U/plank-.5)*fl+.5,o=(1.-crop)*vec2(h(vec2(s,11.)),h(vec2(s,13.)));
+      float ly=floor(min(h(vec2(s,7.)),.9999)*float(photo));vec2 sc=crop*fl/plank;
+      c=textureGrad(tex,vec3(o+f*crop,ly),gx*sc,gy*sc).rgb*(.96+.08*h(vec2(s,9.)));tint=vec3(1.);
+    }
     float e=min(min(U.x,plank.x-U.x),min(U.y,plank.y-U.y)),aa=max(max(w.x,w.y),.3);
     float bw=bevel>.5?2.2:.5,line=(1.-smoothstep(bw-aa*.5,bw+aa,e))*min(1.,bw*1.6/aa);
     c*=1.-line*(bevel>.5?.55:.35);
     vec3 L=normalize(vec3(.35,.75,-.55)),H=normalize(L+V);float sp=pow(max(H.y,0.),70.)*.10*(1.-line),fr=pow(1.-max(V.y,0.),4.);
-    c=c*(.62+.42*ao)*vec3(1.03,1.,.96)+sp;c=mix(c,wall*.92,fr*.22*(1.-line));
+    c=c*(.62+.42*ao)*tint+sp;c=mix(c,wall*.92,fr*.22*(1.-line));
   }else if(kind==5){c=wd*.35;}
   else if(kind==4){c=vec3(.16,.15,.15)*(1.+P.y*.6);}
   else{
@@ -1659,9 +1673,9 @@ function init3(){
   const gl=$('cv3').getContext('webgl2',{antialias:true});if(!gl)return false;
   const pr=gl.createProgram();for(const [t,c] of [[gl.VERTEX_SHADER,VS3],[gl.FRAGMENT_SHADER,FS3]]){const h=gl.createShader(t);gl.shaderSource(h,c);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)&&!gl.isContextLost()){console.error(gl.getShaderInfoLog(h));return false;}gl.attachShader(pr,h);}
   ['p','n','uv','k'].forEach((a,i)=>gl.bindAttribLocation(pr,i,a));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return false;
-  gl.useProgram(pr);d3.u={};['M','C','wd','wl','wall','plank','bevel','hgt','ns','seg'].forEach(u=>d3.u[u]=gl.getUniformLocation(pr,u));
+  gl.useProgram(pr);d3.u={};['M','C','wd','wl','wall','plank','bevel','hgt','ns','seg','photo','crop'].forEach(u=>d3.u[u]=gl.getUniformLocation(pr,u));
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());let o=0;[3,3,2,2].forEach((n,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,40,o);o+=n*4;});
-  gl.enable(gl.DEPTH_TEST);d3.gl=gl;return true;
+  gl.enable(gl.DEPTH_TEST);d3.gl=gl;d3.tex=null;d3.texKey='';setTex([]);return true;
 }
 function build3(){const gl=d3.gl,m=mesh3();gl.bufferData(gl.ARRAY_BUFFER,m.v,gl.STATIC_DRAW);d3.n=m.v.length/10;d3.H=m.H;d3.seg=new Float32Array(48*4);m.seg.forEach(([a,b],i)=>d3.seg.set([a[0]/1000,a[1]/1000,b[0]/1000,b[1]/1000],i*4));d3.ns=m.seg.length;draw3();}
 function cam3(){ // oogpunt, assen en openingshoek
@@ -1676,9 +1690,10 @@ function paint3(){
   if(d3.go){const g=d3.go,q=[g[0]-d3.pos[0],g[1]-d3.pos[2]],l=Math.hypot(...q),t=Math.min(l,Math.max(0.02,l*0.12));if(l<0.03)d3.go=null;else{d3.pos[0]+=q[0]/l*t;d3.pos[2]+=q[1]/l*t;}}
   const m=cam3(),{e,f,r,u,th,as}=m,n=d3.mode==='walk'?0.05:0.2,z=200,A=(z+n)/(n-z),B=2*z*n/(n-z),sx=1/(th*as),sy=1/th,d=(a)=>-(a[0]*e[0]+a[1]*e[1]+a[2]*e[2]),M=[];
   for(let i=0;i<3;i++)M.push(r[i]*sx,u[i]*sy,-f[i]*A,f[i]);M.push(d(r)*sx,d(u)*sy,-d(f)*A+B,d(f));
-  const L=state.look,wd=L.wood==='eigen'?[lin(L.custom).map(x=>x*0.62),lin(L.custom).map(x=>Math.min(1,x*1.3))]:[lin(WOODS[L.wood][1]),lin(WOODS[L.wood][2])],U=d3.u;
+  const L=state.look,ph=photoOf(L.wood),wd=ph?[[0.12,0.09,0.06],[0.5,0.4,0.3]]:!WOODS[L.wood]&&L.wood!=='eigen'?[lin(WOODS.naturel[1]),lin(WOODS.naturel[2])]:L.wood==='eigen'?[lin(L.custom).map(x=>x*0.62),lin(L.custom).map(x=>Math.min(1,x*1.3))]:[lin(WOODS[L.wood][1]),lin(WOODS[L.wood][2])],U=d3.u;
   gl.viewport(0,0,W,H);gl.clearColor(0.875,0.89,0.902,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(U.M,false,M);gl.uniform3fv(U.C,e);gl.uniform3fv(U.wd,wd[0]);gl.uniform3fv(U.wl,wd[1]);gl.uniform3fv(U.wall,lin(WALLS[L.wall][1]));gl.uniform2f(U.plank,res.pi.L,res.pi.B);gl.uniform1f(U.bevel,L.bevel?1:0);gl.uniform1f(U.hgt,d3.H);gl.uniform1i(U.ns,d3.ns);gl.uniform4fv(U.seg,d3.seg);
+  const on=ph&&d3.texKey===ph.id+':'+ph.planks.length,ra=ph?ph.L/ph.B:1,rb=res.pi.L/res.pi.B;gl.uniform1i(U.photo,on?ph.planks.length:0);gl.uniform2f(U.crop,Math.min(1,rb/ra),Math.min(1,ra/rb));if(ph&&!on)loadTex(ph);
   gl.drawArrays(gl.TRIANGLES,0,d3.n);if(d3.step||d3.go)draw3();
 }
 const free3=(x,z)=>{const q=[x*1000,z*1000];return geo.ok.some(S=>pip(q,S.poly)&&S.edges.every(e=>segDist(q,e.p,e.q)>180||!solidParts(S,e).some(([a,b])=>{const t=dot(sub(q,e.p),e.w);return t>a-180&&t<b+180;})))&&!geo.ok.some(S=>S.obs.some(o=>pip(q,o.poly)));};
@@ -1694,7 +1709,8 @@ function ui3(){
   const w=d3.mode==='walk',L=state.look;document.querySelectorAll('#mode3 button').forEach(b=>b.classList.toggle('on',b.dataset.m3===d3.mode));$('walk3').hidden=!w;
   $('hint3').textContent=w?'Sleep om rond te kijken. Tik op de vloer om erheen te lopen.':'Sleep om te draaien, knijp of scrol om te zoomen.';
   $('rooms3').innerHTML=w&&geo.ok.length>1?geo.ok.map(S=>`<button type="button" class="btn${S.sp.id===d3.room?' on':''}" data-r3="${S.sp.id}">${esc(S.sp.name)}</button>`).join(''):'';
-  $('woods3').innerHTML=Object.entries(WOODS).map(([k,o])=>`<button type="button" data-wood="${k}" class="${L.wood===k?'on':''}" aria-pressed="${L.wood===k}"><i style="background:linear-gradient(135deg,${o[2]},${o[1]})"></i>${o[0]}</button>`).join('')+`<label class="${L.wood==='eigen'?'on':''}"><input type="color" id="own3" value="${esc(L.custom)}"> Eigen kleur</label>`;
+  $('woods3').innerHTML=`<label><input type="file" accept="image/*" data-foto="new" hidden>+ Vloerfoto</label>`+photos.map(o=>`<button type="button" data-wood="foto:${o.id}" class="${L.wood==='foto:'+o.id?'on':''}" aria-pressed="${L.wood==='foto:'+o.id}"><i class="ph" style="background-image:url('${o.thumb}')"></i>${esc(o.name)}</button>`).join('')+Object.entries(WOODS).map(([k,o])=>`<button type="button" data-wood="${k}" class="${L.wood===k?'on':''}" aria-pressed="${L.wood===k}"><i style="background:linear-gradient(135deg,${o[2]},${o[1]})"></i>${o[0]}</button>`).join('')+`<label class="${L.wood==='eigen'?'on':''}"><input type="color" id="own3" value="${esc(L.custom)}"> Eigen kleur</label>`;
+  const ph=photoOf(L.wood);$('foto3').innerHTML=ph?`<div class="row3"><span class="lab3">Foto</span><input type="text" id="phName" value="${esc(ph.name)}" maxlength="60" aria-label="Naam van deze vloer"><label class="btn sm"${ph.planks.length>=MAXPH?' hidden':''}>+ Plank (${ph.planks.length} van ${MAXPH})<input type="file" accept="image/*" data-foto="add" hidden></label><button type="button" class="btn sm danger" id="phDel">Verwijderen</button>${ph.planks.length<3?'<span class="hint" style="margin:0">Met 3 of meer verschillende planken oogt de vloer natuurlijker.</span>':''}</div>`:/^foto:/.test(L.wood)?'<div class="warn"><span class="ic">!</span><span>De vloerfoto van dit project staat niet op dit apparaat. Je ziet nu naturel eiken.</span></div>':'';
   $('walls3').innerHTML=Object.entries(WALLS).map(([k,o])=>`<button type="button" data-wall="${k}" class="${L.wall===k?'on':''}" aria-pressed="${L.wall===k}"><i style="background:${o[1]}"></i>${o[0]}</button>`).join('');
 }
 function open3(){
@@ -1719,13 +1735,93 @@ function close3(){$('dlg3').hidden=true;d3.step=0;document.body.style.overflow='
   c.addEventListener('keydown',e=>{const k=e.key,w=d3.mode==='walk';if(!/^Arrow/.test(k))return;e.preventDefault();if(k==='ArrowLeft'||k==='ArrowRight'){const s=k==='ArrowLeft'?-1:1;if(w)d3.wy+=s*0.08;else d3.yaw+=s*0.08;}else{const s=k==='ArrowUp'?1:-1;if(w)walk3(s*0.15);else d3.pitch=Math.max(0.12,Math.min(1.55,d3.pitch+s*0.06));}draw3();});
   document.querySelectorAll('[data-w3]').forEach(b=>{b.addEventListener('pointerdown',()=>{d3.step=+b.dataset.w3;draw3();});['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,()=>{d3.step=0;}));b.addEventListener('click',e=>{if(!e.detail){walk3(b.dataset.w3*0.3);draw3();}});});}
 $('btn3d').addEventListener('click',open3);$('close3').addEventListener('click',close3);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dlg3').hidden)close3();});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('fotoDlg').hidden)closeFoto();else if(!$('dlg3').hidden)close3();});
 $('mode3').addEventListener('click',e=>{const b=e.target.closest('[data-m3]');if(!b)return;d3.mode=b.dataset.m3;if(d3.mode==='walk')enter3(geo.ok.find(S=>S.sp.id===d3.room)||geo.ok.reduce((a,b)=>b.area>a.area?b:a));ui3();draw3();});
 $('rooms3').addEventListener('click',e=>{const b=e.target.closest('[data-r3]');if(!b)return;enter3(geo.ok.find(S=>S.sp.id===b.dataset.r3));ui3();draw3();});
 $('woods3').addEventListener('click',e=>{const b=e.target.closest('[data-wood]');if(b){state.look.wood=b.dataset.wood;save();ui3();draw3();}});
 $('woods3').addEventListener('input',e=>{if(e.target.id==='own3'){state.look.custom=e.target.value;state.look.wood='eigen';document.querySelectorAll('#woods3 .on').forEach(x=>x.classList.remove('on'));e.target.parentElement.classList.add('on');save();draw3();}});
 $('walls3').addEventListener('click',e=>{const b=e.target.closest('[data-wall]');if(b){state.look.wall=b.dataset.wall;save();ui3();draw3();}});
 $('save3').addEventListener('click',()=>{paint3();$('cv3').toBlob(b=>{if(!b)return toast('Opslaan lukt niet');const a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=(state.name||'vloer').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')+'-3d.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);},'image/png');});
+
+/* ================= vloerfoto's ================= */
+/* Eigen planken op foto. Ze staan alleen op dit apparaat (IndexedDB) en gaan niet mee in deel-links of projectbestanden. */
+const MAXPH=6,TW=1024,TH=256,photos=[],photoOf=w=>/^foto:/.test(w)?photos.find(o=>'foto:'+o.id===w):null;
+const phDb=()=>new Promise((ok,no)=>{const r=indexedDB.open('wb-vloerfotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('vloeren',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+async function phRun(mode,f){const db=await phDb();try{return await new Promise((ok,no)=>{const t=db.transaction('vloeren',mode),r=f(t.objectStore('vloeren'));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error);});}finally{db.close();}}
+const phSave=o=>phRun('readwrite',st=>st.put({id:o.id,name:o.name,L:o.L,B:o.B,planks:o.planks,at:o.at})).catch(()=>toast('De foto kan hier niet worden bewaard en verdwijnt als je de pagina sluit'));
+const phThumb=o=>{if(o.thumb)URL.revokeObjectURL(o.thumb);o.thumb=URL.createObjectURL(o.planks[0]);};
+(async()=>{try{for(const o of (await phRun('readonly',st=>st.getAll())).sort((a,b)=>a.at-b.at))if(!photos.some(q=>q.id===o.id)){phThumb(o);photos.push(o);}if(d3.gl&&!$('dlg3').hidden){ui3();draw3();}}catch(e){}})();
+const loadImg=async b=>{const u=URL.createObjectURL(b);try{const im=new Image();im.src=u;await im.decode();return im;}finally{setTimeout(()=>URL.revokeObjectURL(u),5000);}};
+function setTex(ims){
+  const gl=d3.gl,n=Math.max(1,ims.length),w=ims.length?TW:1,h=ims.length?TH:1;if(d3.tex)gl.deleteTexture(d3.tex);d3.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,d3.tex);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,ims.length?11:1,gl.SRGB8_ALPHA8,w,h,n);
+  ims.forEach((im,i)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,TW,TH,1,gl.RGBA,gl.UNSIGNED_BYTE,im));
+  if(ims.length)gl.generateMipmap(gl.TEXTURE_2D_ARRAY);const P=(a,b)=>gl.texParameteri(gl.TEXTURE_2D_ARRAY,a,b);
+  P(gl.TEXTURE_MIN_FILTER,ims.length?gl.LINEAR_MIPMAP_LINEAR:gl.NEAREST);P(gl.TEXTURE_MAG_FILTER,ims.length?gl.LINEAR:gl.NEAREST);P(gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);P(gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const x=gl.getExtension('EXT_texture_filter_anisotropic');if(x&&ims.length)gl.texParameterf(gl.TEXTURE_2D_ARRAY,x.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+}
+async function loadTex(o){
+  const key=o.id+':'+o.planks.length;if(d3.loading===key)return;d3.loading=key;
+  try{const ims=await Promise.all(o.planks.map(async b=>{const im=await loadImg(b),c=document.createElement('canvas');c.width=TW;c.height=TH;c.getContext('2d').drawImage(im,0,0,TW,TH);return c;}));
+    if(d3.loading===key&&d3.gl){setTex(ims);d3.texKey=key;}}
+  catch(e){toast('Deze vloerfoto kan niet worden geladen');if(state.look.wood==='foto:'+o.id){state.look.wood='naturel';ui3();}}
+  finally{if(d3.loading===key)d3.loading='';draw3();}
+}
+/* Rekent een scheef gefotografeerde plank (vier hoeken) om naar een rechte afbeelding. */
+function straighten(src,q,w,h){
+  const [a,b,c,d]=q,s=[a[0]-b[0]+c[0]-d[0],a[1]-b[1]+c[1]-d[1]],e1=sub(b,c),e2=sub(d,c),dt=e1[0]*e2[1]-e2[0]*e1[1]||1e-9,g=(s[0]*e2[1]-e2[0]*s[1])/dt,k=(e1[0]*s[1]-s[0]*e1[1])/dt;
+  const m=[b[0]-a[0]+g*b[0],d[0]-a[0]+k*d[0],a[0],b[1]-a[1]+g*b[1],d[1]-a[1]+k*d[1],a[1]],out=new ImageData(w,h),S=src.data,W=src.width,H=src.height,O=out.data;
+  // bij een grote foto meerdere punten middelen, anders gaat de tekening korrelen
+  const r=Math.max(1,Math.min(4,Math.round(Math.max(vlen(sub(b,a))/w,vlen(sub(d,a))/h))));
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){let R=0,G=0,B=0;
+    for(let j=0;j<r;j++)for(let l=0;l<r;l++){const u=(x+(l+.5)/r)/w,v=(y+(j+.5)/r)/h,z=g*u+k*v+1,X=Math.max(0,Math.min(W-1.001,(m[0]*u+m[1]*v+m[2])/z-.5)),Y=Math.max(0,Math.min(H-1.001,(m[3]*u+m[4]*v+m[5])/z-.5));
+      const xi=X|0,yi=Y|0,fx=X-xi,fy=Y-yi,p=(yi*W+xi)*4,w0=(1-fx)*(1-fy),w1=fx*(1-fy),w2=(1-fx)*fy,w3=fx*fy,n=p+W*4;
+      R+=S[p]*w0+S[p+4]*w1+S[n]*w2+S[n+4]*w3;G+=S[p+1]*w0+S[p+5]*w1+S[n+1]*w2+S[n+5]*w3;B+=S[p+2]*w0+S[p+6]*w1+S[n+2]*w2+S[n+6]*w3;}
+    const t=r*r;O[i]=R/t;O[i+1]=G/t;O[i+2]=B/t;O[i+3]=255;}
+  return out;
+}
+const fo={url:'',w:0,h:0,data:null,q:[],rec:null,v:{k:1,x:0,y:0},drag:-1,off:[0,0],busy:false};
+/* Hoeken op volgorde, met de lange kant van de plank eerst. */
+function longFirst(q){const l=(i,j)=>vlen(sub(q[i],q[j]));return l(0,1)+l(3,2)>=l(0,3)+l(1,2)?q:[q[3],q[0],q[1],q[2]];}
+const quadOk=q=>{const z=q.map((p,i)=>{const a=sub(q[(i+1)%4],p),b=sub(q[(i+2)%4],q[(i+1)%4]);return a[0]*b[1]-a[1]*b[0];});return Math.min(...z)>200||Math.max(...z)<-200;};
+async function openFoto(f,rec){
+  try{const im=await loadImg(f),k=Math.min(1,2600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(2,Math.round(im.naturalWidth*k));c.height=Math.max(2,Math.round(im.naturalHeight*k));
+    const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);fo.data=x.getImageData(0,0,c.width,c.height);
+    const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.85));if(fo.url)URL.revokeObjectURL(fo.url);Object.assign(fo,{url:URL.createObjectURL(b),w:c.width,h:c.height,rec});
+  }catch(e){return toast('Deze foto kan niet worden geopend. Gebruik een jpg of png.');}
+  $('fotoDlg').hidden=false;startQuad();
+}
+function startQuad(){
+  const w=fo.w,h=fo.h,r=res.pi.L/res.pi.B,wide=w>=h;let a=wide?w*0.8:h*0.8,b=Math.min((wide?h:w)*0.7,a/r);const X=wide?a:b,Y=wide?b:a,x=(w-X)/2,y=(h-Y)/2;fo.q=[[x,y],[x+X,y],[x+X,y+Y],[x,y+Y]];fitFoto();prevFoto();
+}
+function fitFoto(){const r=$('fStage').getBoundingClientRect(),k=Math.min((r.width-40)/fo.w,(r.height-40)/fo.h);fo.v={k,x:(r.width-fo.w*k)/2,y:(r.height-fo.h*k)/2};drawFoto();}
+const fScr=p=>[p[0]*fo.v.k+fo.v.x,p[1]*fo.v.k+fo.v.y];
+function drawFoto(){const v=fo.v,q=fo.q.map(fScr),ok=quadOk(fo.q);$('fSvg').innerHTML=`<image href="${fo.url}" x="${v.x}" y="${v.y}" width="${fo.w*v.k}" height="${fo.h*v.k}"/><polygon points="${q.map(p=>p.map(z=>z.toFixed(1)).join(',')).join(' ')}" fill="rgba(192,138,62,.12)" stroke="${ok?'#c08a3e':'#c0392b'}" stroke-width="2.5"/>`+q.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="11" fill="rgba(255,255,255,.35)" stroke="#1a3b5d" stroke-width="3"/>`).join('');}
+function prevFoto(){
+  const ok=quadOk(fo.q);$('fDone').disabled=$('fMore').disabled=!ok;const n=fo.rec?fo.rec.planks.length:0;$('fMore').hidden=n>=MAXPH-1;
+  if(!ok){$('fInfo').textContent='De vier punten vormen geen rechthoekige plank. Versleep ze.';return;}
+  const q=longFirst(fo.q),l=(vlen(sub(q[1],q[0]))+vlen(sub(q[2],q[3])))/2,b=(vlen(sub(q[3],q[0]))+vlen(sub(q[2],q[1])))/2;
+  $('fInfo').textContent=(n?`Al ${n} van ${MAXPH} planken toegevoegd. `:'')+(l<700?'Let op: de plank staat klein op de foto en wordt onscherp. Fotografeer van dichterbij.':`Zo komt de plank in beeld. Er wordt gerekend met ${nl0(res.pi.L)} × ${nl0(res.pi.B)} mm.`);
+  const c=$('fPrev');c.width=512;c.height=Math.max(24,Math.min(200,Math.round(512*res.pi.B/res.pi.L)));c.getContext('2d').putImageData(straighten(fo.data,q,c.width,c.height),0,0);
+}
+async function useFoto(more){
+  if(fo.busy||!quadOk(fo.q))return;fo.busy=true;
+  try{const c=document.createElement('canvas');c.width=TW;c.height=TH;c.getContext('2d').putImageData(straighten(fo.data,longFirst(fo.q),TW,TH),0,0);const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.9));if(!b)throw 0;
+    let o=fo.rec;if(!o){o={id:uid(),name:`Vloerfoto ${photos.length+1}`,L:res.pi.L,B:res.pi.B,planks:[],at:Date.now()};photos.push(o);fo.rec=o;}
+    o.planks.push(b);phThumb(o);state.look.wood='foto:'+o.id;save();phSave(o);ui3();draw3();
+    if(more){toast('Plank toegevoegd. Wijs de volgende aan.');prevFoto();}else closeFoto();
+  }catch(e){toast('De plank kan niet worden opgeslagen');}finally{fo.busy=false;}
+}
+function closeFoto(){$('fotoDlg').hidden=true;fo.data=null;if(fo.url)URL.revokeObjectURL(fo.url);fo.url='';}
+{const st=$('fStage'),loc=e=>{const r=st.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+  st.addEventListener('pointerdown',e=>{if(fo.drag>=0)return;const q=loc(e);let bd=44;fo.q.forEach((p,i)=>{const t=fScr(p),d=vlen(sub(t,q));if(d<bd){bd=d;fo.drag=i;fo.off=sub(t,q);}});if(fo.drag>=0){fo.pid=e.pointerId;try{st.setPointerCapture(e.pointerId);}catch(x){}}});
+  st.addEventListener('pointermove',e=>{if(fo.drag<0||e.pointerId!==fo.pid)return;const q=plus(loc(e),fo.off),p=[Math.max(0,Math.min(fo.w,(q[0]-fo.v.x)/fo.v.k)),Math.max(0,Math.min(fo.h,(q[1]-fo.v.y)/fo.v.k))];fo.q[fo.drag]=p;const l=$('fLoupe'),r=st.clientWidth;l.style.left=q[0]<r/2?'auto':'10px';l.style.right=q[0]<r/2?'10px':'auto';loupe(p,l,{url:fo.url,w:fo.w,h:fo.h,k:fo.v.k});drawFoto();});
+  const up=e=>{if(fo.drag<0||e.pointerId!==fo.pid)return;fo.drag=-1;loupe(null,$('fLoupe'));prevFoto();};st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);}
+$('fClose').addEventListener('click',closeFoto);$('fDone').addEventListener('click',()=>useFoto(false));$('fMore').addEventListener('click',()=>useFoto(true));
+$('dlg3').addEventListener('change',e=>{const t=e.target;if(t.dataset.foto){const f=t.files[0],r=t.dataset.foto==='add'?photoOf(state.look.wood):null;t.value='';if(f)openFoto(f,r);}
+  if(t.id==='phName'){const o=photoOf(state.look.wood);if(o){o.name=t.value.trim()||'Vloerfoto';phSave(o);ui3();}}});
+$('foto3').addEventListener('click',e=>{const b=e.target.closest('#phDel');if(!b)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Zeker?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Verwijderen';}},3000);return;}
+  const o=photoOf(state.look.wood);if(!o)return;photos.splice(photos.indexOf(o),1);URL.revokeObjectURL(o.thumb);phRun('readwrite',st=>st.delete(o.id)).catch(()=>{});state.look.wood='naturel';save();ui3();draw3();});
 
 /* ================= plattegrond inladen ================= */
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
@@ -1825,7 +1921,7 @@ function tapPlan(q){
   }
   planUi();
 }
-function loupe(p){const l=$('pLoupe');l.hidden=!p;if(!p)return;const k=Math.max(pp.v.k*2.5,0.5);l.style.backgroundImage=`url("${pp.url}")`;l.style.backgroundSize=`${pp.w*k}px ${pp.h*k}px`;l.style.backgroundPosition=`${62-p[0]*k}px ${62-p[1]*k}px`;}
+function loupe(p,l=$('pLoupe'),o={url:pp.url,w:pp.w,h:pp.h,k:pp.v.k}){l.hidden=!p;if(!p)return;const k=Math.max(o.k*2.5,0.5);l.style.backgroundImage=`url("${o.url}")`;l.style.backgroundSize=`${o.w*k}px ${o.h*k}px`;l.style.backgroundPosition=`${62-p[0]*k}px ${62-p[1]*k}px`;}
 {const st=$('pStage'),loc=e=>{const r=st.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
   st.addEventListener('pointerdown',e=>{if((e.pointerType==='mouse'&&e.button))return;const q=loc(e);try{st.setPointerCapture(e.pointerId);}catch(x){}pp.ptr.set(e.pointerId,q);
     if(pp.ptr.size>1){pp.drag=null;pp.moved=true;loupe(null);return;}
@@ -1881,7 +1977,7 @@ $('btnCopy').addEventListener('click',()=>{(navigator.clipboard?navigator.clipbo
 function showCopy(t){const el=$('copyBox');el.hidden=false;el.value=t;el.focus();el.select();toast('Kopiëren werd geweigerd — de tekst staat geselecteerd, kopieer hem zelf');}
 function afterLoad(){ui.sel=state.spaces[0]?.id||null;renderSpaces();syncBinds();recompute();renderProjects();}
 
-window.addEventListener('resize',()=>{schedule();if(d3.gl)draw3();});
+window.addEventListener('resize',()=>{schedule();if(d3.gl)draw3();if(!$('fotoDlg').hidden)fitFoto();});
 renderSpaces();syncBinds();setMode('hart');recompute();
 </script>
 </body>
