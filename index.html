@@ -217,7 +217,7 @@
   .projitem{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--field)}
   .projitem b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--head);font-size:17px}
   .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(30px);background:var(--brand2);color:#fff;
-    padding:12px 18px;border-radius:12px;font-size:15px;font-weight:500;opacity:0;pointer-events:none;transition:.2s;z-index:9;max-width:90vw;box-shadow:0 8px 24px rgba(15,35,58,.3)}
+    padding:12px 18px;border-radius:12px;font-size:15px;font-weight:500;opacity:0;pointer-events:none;transition:.2s;z-index:30;max-width:90vw;box-shadow:0 8px 24px rgba(15,35,58,.3)}
   .toast.on{opacity:1;transform:translateX(-50%)}
   .foot{color:var(--muted);font-size:13px;margin-top:18px;text-align:center}
   #printSheet{display:none}
@@ -322,6 +322,7 @@
           <label class="mini"><input type="checkbox" id="showDims" checked> maten</label>
         </div>
       </div>
+      <button type="button" class="btn sm btn3d" data-turn>⟳ Draai legrichting</button>
       <button type="button" class="btn sm btn3d" id="btn3d">Bekijk in 3D</button>
       <div class="modehint" id="modeHint"></div>
       <svg id="plan" role="img" aria-label="Bovenaanzicht van de vloer"></svg>
@@ -586,6 +587,7 @@
     <div class="walk3" id="walk3" hidden><button type="button" class="btn sm" data-w3="1" aria-label="Vooruit lopen">↑</button><button type="button" class="btn sm" data-w3="-1" aria-label="Achteruit lopen">↓</button></div></div>
   <div class="foot3">
     <div class="chips" id="rooms3"></div>
+    <div class="row3"><span class="lab3">Richting</span><button type="button" class="btn sm" data-turn style="margin:0 0 0 8px">⟳ Draai legrichting</button></div>
     <div class="row3"><span class="lab3">Vloer</span><div class="sws" id="woods3"></div></div>
     <div id="foto3"></div>
     <div class="row3"><span class="lab3">Wand</span><div class="sws" id="walls3"></div></div>
@@ -1417,6 +1419,14 @@ $('offR').addEventListener('input',e=>{state.axis.off=num(e.target.value);syncBi
 $('phR').addEventListener('input',e=>{state.axis.phase=num(e.target.value);syncBinds(['axis.phase']);schedule();});
 document.querySelectorAll('[data-angle]').forEach(b=>b.addEventListener('click',()=>{state.axis.angle=+b.dataset.angle;syncBinds(['axis.angle']);schedule();}));
 $('btnCenter').addEventListener('click',()=>{state.axis.off=0;state.axis.phase=0;syncBinds();schedule();});
+/* Kwartslag draaien. De stand per richting wordt onthouden, dus terugdraaien geeft precies de oude vloer. */
+function turnFloor(){
+  if(!geo||!geo.ok.length)return toast('Vul eerst een ruimte in');
+  const x=state.axis,old={angle:num(x.angle),off:num(x.off),phase:num(x.phase)},n0=res.opt.A+res.opt.B,to=mod(old.angle+90,180),b=turnFloor.back;
+  Object.assign(x,b&&Math.abs(b.angle-to)<0.01?b:{angle:to,off:0,phase:0});turnFloor.back={...old,angle:mod(old.angle,180)};
+  syncBinds();recompute();const n1=res.opt.A+res.opt.B;toast(`Vloer een kwartslag gedraaid. Netto planken: ${nl0(n0)} → ${nl0(n1)}`);
+}
+document.querySelectorAll('[data-turn]').forEach(b=>b.addEventListener('click',turnFloor));
 $('btnLongest').addEventListener('click',()=>{let best=null;for(const S of geo.ok)for(const e of S.edges)if(!best||e.len>best.len)best=e;
   if(best){state.axis.angle=Math.round(mod(Math.atan2(-best.w[1],best.w[0])/D2R,180)*10)/10;syncBinds();schedule();toast('Hartlijn evenwijdig aan de langste muur');}});
 $('btnPickPar').addEventListener('click',()=>{ui.wallMode='par';setMode('wall');$('plan').scrollIntoView({behavior:'smooth',block:'center'});});
