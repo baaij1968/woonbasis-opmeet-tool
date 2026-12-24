@@ -6,7 +6,8 @@ Open `index.html` in een browser (ook op telefoon). Geen installatie, geen inter
 - **Plattegrond inladen**: foto, afbeelding of pdf; schaal zetten met een bekende maat, hoeken aantikken en daarna op locatie per muur nameten. Een pdf openen vraagt internet.
 - **Uitsparingen**: keukenblok, kookeiland, trapgat, kolom… tellen niet mee in m² en plinten.
 - **Legrichting met één knop**: draait de vloer een kwartslag, bij de tekening en in 3D; nog een keer tikken zet hem precies terug.
-- **Deuren en doorgangen**: op de muur zetten en verslepen; tellen mee voor plinten en dorpels, ook aan de andere kant van de muur, en zijn te zien in 3D.
+- **Ramen**: aantikken op de ingeladen plattegrond of op de muur zetten, met onderkant en hoogte; te zien in de tekening en in 3D.
+- **Deuren en doorgangen**: op de muur zetten en verslepen, of aantikken op de plattegrond; tellen mee voor plinten en dorpels, ook aan de andere kant van de muur, en zijn te zien in 3D.
 - **Patronen**: visgraat enkel/dubbel/driedubbel, rechte planken (½, ⅓, ¼ verband), tegels.
 - **Echte snij-analyse**: elke plank wordt tegen de plattegrond geknipt → hele planken, zaagstukken, snippers, A/B-aantallen, hergebruik van restjes.
 - **Uitzetten**: hartlijn, puntlijn, eerste punt en maten vanaf een echte muur; slim optimaliseren.
