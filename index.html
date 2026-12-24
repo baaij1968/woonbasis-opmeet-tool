@@ -221,6 +221,19 @@
   .toast.on{opacity:1;transform:translateX(-50%)}
   .foot{color:var(--muted);font-size:13px;margin-top:18px;text-align:center}
   #printSheet{display:none}
+  .planbox{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:14px 0} .planbox .hint{margin:0;flex:1;min-width:180px} .planbox label{margin:0}
+  .wallrow .okm{grid-column:2;display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;min-height:32px;cursor:pointer} .wallrow .okm input{width:20px;height:20px;min-height:0;accent-color:var(--okbtn)}
+  .wallrow .eff{grid-column:3/-1;font-size:13.5px;color:var(--muted);align-self:center;margin-bottom:8px}
+  .pdlg{position:fixed;inset:0;z-index:20;background:var(--paper);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)} .pdlg[hidden],.pdlg [hidden]{display:none!important}
+  .phead{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)} .phead b{font-family:var(--head);font-size:18px} #pHelp{font-size:14.5px;color:var(--muted);margin-top:2px}
+  .pstage{position:relative;flex:1;min-height:180px;overflow:hidden;background:#dfe5eb;touch-action:none;cursor:crosshair} .pstage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none}
+  .pbar{display:flex;gap:10px;padding:8px 16px 0;background:var(--card);border-top:1px solid var(--line)} .pzoom,.ppage{display:flex;gap:6px;align-items:center} .pzoom{margin-left:auto} .pbar .btn{min-width:44px;min-height:44px} .ppage span{font-size:14px;font-weight:600;padding:0 4px} .pbar+.pfoot,.pbar~.pfoot{border-top:0}
+  .ploupe{position:absolute;left:10px;bottom:10px;width:130px;height:130px;border-radius:50%;border:3px solid var(--sel);background:#fff no-repeat;pointer-events:none;overflow:hidden} .ploupe::before,.ploupe::after{content:"";position:absolute;background:#c0392b} .ploupe::before{left:50%;top:0;bottom:0;width:1px} .ploupe::after{top:50%;left:0;right:0;height:1px}
+  .pfoot{padding:12px 16px;background:var(--card);border-top:1px solid var(--line);max-height:46vh;overflow:auto} .pfoot .btnrow{margin-top:10px} .pfoot .check{margin-top:8px} .pcalrow{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px} #pPdfScale{margin-top:8px} .pscale{display:flex;gap:8px;align-items:center;font-weight:600} .pscale input{max-width:120px}
+  .popt{margin-top:8px} .popt summary{cursor:pointer;font-weight:600;font-size:14.5px;padding:8px 0}
+  @media(max-width:560px){.pfoot{max-height:38vh} #pRooms{max-height:112px;overflow:auto} #pTrace .btnrow{gap:6px} #pTrace .btn.sm{padding:0 11px}}
+  .proom{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;margin-bottom:6px} .proom b{font-variant-numeric:tabular-nums;font-size:15px}
+  @media(min-width:900px){.pfoot{padding-inline:max(16px,calc(50vw - 420px))}}
   .zaagscroll{overflow:auto;max-height:70vh;margin-top:12px;border-radius:12px;background:var(--planbg);border:1px solid var(--line)}
   .zaagscroll svg{display:block;margin:0 auto}
   .zp-f{fill:var(--spacebg)} .zp-c{fill:var(--wood);stroke:var(--seam);stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
@@ -246,7 +259,7 @@
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
   @media print{
     body{background:#fff} body::before{display:none}
-    .bar,.ctrl,.planbar,.modehint,#globalWarns,.toast{display:none!important}
+    .bar,.ctrl,.planbar,.modehint,#globalWarns,.toast,.pdlg{display:none!important}
     .app{display:block;padding:0}
     .planpane{position:static}
     #plan{background:#fff}
@@ -321,6 +334,7 @@
       <div class="card">
         <h2><span class="n">1</span>Ruimtes</h2>
         <p class="hint" style="margin-top:-6px">Bouw de vloer op uit ruimtes: woonkamer, gang, keuken, hal… Elke ruimte kan een rechthoek, L-vorm, scheve vierhoek (met diagonalen) of vrije vorm zijn. Het patroon loopt door alle ruimtes heen. Versleep ruimtes in de tekening met <b>✥ Ruimte</b>; ze klikken vast aan elkaar.</p>
+        <div class="planbox"><label class="btn primary">Plattegrond inladen<input type="file" id="filePlan" accept="image/*,application/pdf,.pdf" hidden></label><span class="hint">Foto, afbeelding of pdf. Of bouw de ruimtes hieronder zelf op.</span></div>
         <div class="btnrow">
           <select id="addPreset" style="width:auto;flex:1;min-width:150px">
             <option value="kamer">Kamer (rechthoek)</option>
@@ -552,6 +566,28 @@
     <p class="foot">V2 · vrije plattegronden · visgraat enkel/dubbel/driedubbel · rechte planken &amp; tegels · echte snij-analyse</p>
   </section>
 </main>
+<div id="planDlg" class="pdlg" role="dialog" aria-modal="true" aria-labelledby="pTitle" hidden>
+  <div class="phead"><div><b id="pTitle">Plattegrond</b><div id="pHelp"></div></div><button type="button" class="btn sm" id="pClose">Sluiten</button></div>
+  <div class="pstage" id="pStage"><svg id="pSvg"></svg><div class="ploupe" id="pLoupe" hidden></div>
+  </div>
+  <div class="pbar"><div class="ppage" id="pPages" hidden><button type="button" class="btn sm" id="pPrev" aria-label="Vorige pagina">‹</button><span id="pPageNo"></span><button type="button" class="btn sm" id="pNext" aria-label="Volgende pagina">›</button></div>
+    <div class="pzoom"><button type="button" class="btn sm" id="pOut" aria-label="Uitzoomen">−</button><button type="button" class="btn sm" id="pIn" aria-label="Inzoomen">+</button><button type="button" class="btn sm" id="pFit">Passend</button></div></div>
+  <div class="pfoot" id="pCal">
+    <div class="pcalrow"><div><label for="pLen">Echte maat tussen de punten</label><input id="pLen" type="text" inputmode="decimal" autocomplete="off" placeholder="bijv. 4,20"></div>
+      <div><label for="pUnit">Eenheid</label><select id="pUnit"><option value="1000">meter</option><option value="10">cm</option><option value="1">mm</option></select></div></div>
+    <div id="pPdfScale" hidden><label for="pScale">Of de schaal die op de pdf staat</label><div class="pscale">1 : <input id="pScale" type="text" inputmode="numeric" autocomplete="off" placeholder="100"></div></div>
+    <div class="hint" id="pCalInfo"></div>
+    <div class="btnrow"><button type="button" class="btn go" id="pCalOk">Schaal vastzetten</button></div>
+  </div>
+  <div class="pfoot" id="pTrace" hidden>
+    <div id="pRooms"></div>
+    <div class="btnrow"><button type="button" class="btn sm" id="pUndo">Stap terug</button><button type="button" class="btn sm primary" id="pCloseRoom">Ruimte sluiten</button><button type="button" class="btn sm go" id="pApply">Overnemen</button></div>
+    <details class="popt"><summary>Opties</summary>
+      <label class="check"><input type="checkbox" id="pStraight" checked> Muren rechtzetten (haaks en 45°)</label>
+      <label class="check"><input type="checkbox" id="pReplace"> Huidige ruimtes vervangen</label>
+      <div class="btnrow"><button type="button" class="btn sm" id="pRecal">Schaal opnieuw</button></div></details>
+  </div>
+</div>
 <div id="printSheet"></div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -655,7 +691,7 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');c
 
 /* ================= state ================= */
 const SPACE_DEF=()=>({id:uid(),name:'Ruimte',shape:'rect',w:3000,h:4000,cw:1200,ch:1200,corner:'rb',
-  a:3000,b:4000,c:3000,d:4000,e:5000,f:5000,walls:[],x:0,y:0,rot:0,doors:1,doorW:830,open:false,obstacles:[]});
+  a:3000,b:4000,c:3000,d:4000,e:5000,f:5000,walls:[],x:0,y:0,rot:0,doors:1,doorW:830,open:false,traced:false,obstacles:[]});
 const DEFAULT=()=>({v:2,name:'Nieuw project',front:'boven',
   spaces:[
     {...SPACE_DEF(),name:'Woonkamer',w:4200,h:5600},
@@ -680,7 +716,7 @@ function migrate(s){
       if(!/^[a-z0-9]{1,16}$/i.test(sp.id)||ids.has(sp.id))sp.id=uid();ids.add(sp.id);
       pick(sp,'shape',['rect','L','quad','free'],'rect');pick(sp,'corner',['rb','rt','lb','lt'],'rb');
       sp.obstacles=arr(x.obstacles,60).map(o=>like({name:'',x:0,y:0,w:0,h:0},o));
-      sp.walls=arr(x.walls,120).map(w=>like({len:0,deg:0,custom:false},w));return sp;})};
+      sp.walls=arr(x.walls,120).map(w=>like({len:0,deg:0,custom:false,ok:false},w));return sp;})};
   // projecten van vóór de automatische reserve: 5 was toen de standaard, iets anders was een eigen keuze
   const om=obj(s.mat);if(om.reserveAuto===undefined&&om.reserve!==undefined)out.mat.reserveAuto=num(om.reserve)===5;
   pick(out,'front',['boven','onder','links','rechts'],'boven');pick(out.pattern,'type',['visgraat','recht'],'visgraat');pick(out.mat,'method',['click','dryback'],'click');
@@ -698,7 +734,22 @@ function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setIt
 
 /* ================= vormen ================= */
 const DIRS=[[0,'→ rechts'],[45,'↗ rechtsboven'],[90,'↑ omhoog'],[135,'↖ linksboven'],[180,'← links'],[225,'↙ linksonder'],[270,'↓ omlaag'],[315,'↘ rechtsonder']];
+/* Overgetrokken plattegrond: nagemeten muren houden hun maat, de andere schuiven zo weinig mogelijk mee tot de ruimte sluit. */
+function closeWalls(walls){
+  const L=walls.map(w=>Math.max(0,num(w.len))),D=walls.map(w=>{const r=num(w.deg)*D2R;return [Math.cos(r),-Math.sin(r)];});
+  let gx=0,gy=0,a=0,b=0,c=0,u=null;
+  walls.forEach((w,i)=>{const [x,y]=D[i];gx+=L[i]*x;gy+=L[i]*y;if(!w.ok){a+=L[i]*x*x;b+=L[i]*x*y;c+=L[i]*y*y;if(L[i]>0)u=u||D[i];}});
+  const det=a*c-b*b,tr=a+c;let l=[0,0];
+  if(det>1e-6*tr*tr)l=[(-gx*c+gy*b)/det,(gx*b-gy*a)/det];
+  else if(u){const k=-(gx*u[0]+gy*u[1])/tr;l=[k*u[0],k*u[1]];}
+  const out=L.map((v,i)=>walls[i].ok?v:v+v*(D[i][0]*l[0]+D[i][1]*l[1]));
+  return out.some((v,i)=>v<=0&&L[i]>0)?L:out;
+}
+const isTraced=sp=>sp.shape==='free'&&sp.traced;
+const unmeasured=()=>state.spaces.filter(isTraced).reduce((t,sp)=>t+sp.walls.filter(w=>!w.ok).length,0);
+const planWarn=()=>{const n=unmeasured();return n?`<div class="warn"><span class="ic">!</span><span>${n===1?'Eén muur komt':`${n} muren komen`} nog uit de plattegrond en ${n===1?'is':'zijn'} niet nagemeten. Goed voor een offerte, maar meet na voordat je bestelt of zaagt (tab Ruimtes).</span></div>`:'';};
 function shapeLocal(sp){
+  let lens=null;
   const info=[],warn=[];let pts=[];const P=v=>Math.max(0,num(v));
   if(sp.shape==='rect'){const w=P(sp.w),h=P(sp.h);if(w>0&&h>0)pts=[[0,0],[w,0],[w,h],[0,h]];}
   else if(sp.shape==='L'){
@@ -735,18 +786,21 @@ function shapeLocal(sp){
   }
   else if(sp.shape==='free'){
     let x=0,y=0;pts=[[0,0]];
-    (sp.walls||[]).forEach(w=>{const r=num(w.deg)*D2R,L=P(w.len);x+=L*Math.cos(r);y-=L*Math.sin(r);pts.push([x,y]);});
+    const traced=isTraced(sp);if(traced)lens=closeWalls(sp.walls);
+    (sp.walls||[]).forEach((w,i)=>{const r=num(w.deg)*D2R,L=lens?lens[i]:P(w.len);x+=L*Math.cos(r);y-=L*Math.sin(r);pts.push([x,y]);});
     const gap=Math.hypot(x,y);
     if(gap<=100&&pts.length>3)pts.pop(); // laatste muur loopt naar het beginpunt
     if(gap>=1.5&&pts.length>=3){
       const deg=mod(Math.atan2(y,-x)/D2R,360);
       if(gap<=100)warn.push(`De muren sluiten op <b>${nl0(gap)} mm</b> na niet. Waarschijnlijk een kleine meetfout — de tool trekt de laatste hoek recht. Meet na als het meer dan een paar mm is.`);
+      else if(traced)warn.push(`De nagemeten maten passen niet bij elkaar: de ruimte sluit op <b>${nl0(gap)} mm</b> na niet. Meet de muren nog eens na en controleer de richtingen.`);
       else info.push(`Laatste muur terug naar het begin (automatisch): <b>${nl0(gap)} mm</b> richting ${nl1(deg)}°.`);
     }
   }
   if(pts.length>=3&&selfCrosses(pts)){warn.push('De muren kruisen of raken elkaar, dus dit is nog geen gesloten ruimte. Controleer de lengtes en richtingen. De ruimte telt pas mee als de vorm klopt.');pts=[];}
   else if(pts.length>=3&&Math.abs(sArea(pts))<1e4){warn.push('Deze ruimte heeft (bijna) geen oppervlak en telt niet mee.');pts=[];}
-  return {pts,info,warn};
+  if(isTraced(sp)){const n=sp.walls.length,k=sp.walls.filter(w=>w.ok).length;info.unshift(k===n?`Alle ${n} muren zijn nagemeten ✓`:`Uit plattegrond: <b>${k} van ${n}</b> muren nagemeten.`);}
+  return {pts,info,warn,lens};
 }
 function rotPt(p,rot){let [x,y]=p;for(let k=0;k<mod(Math.round(rot/90),4);k++)[x,y]=[-y,x];return [x,y];}
 
@@ -1005,6 +1059,9 @@ function renderPlan(){
   s+=`<rect x="${sbx.toFixed(1)}" y="${(sby-3*pxmm).toFixed(1)}" width="1000" height="${(4*pxmm).toFixed(1)}" fill="var(--faint)"/><text x="${(sbx+500).toFixed(1)}" y="${(sby-6*pxmm).toFixed(1)}" font-size="${(fs*0.85).toFixed(1)}" text-anchor="middle" fill="var(--faint)" font-weight="700">1 m</text>`;
   svg.innerHTML=s;
   svg.className.baseVal='mode-'+ui.mode;
+  const sel=geo.ok.find(S=>S.sp.id===ui.sel&&isTraced(S.sp)&&S.poly.length===S.sp.walls.length);
+  if(sel){const sg=sArea(sel.poly)>0?1:-1,r=fs*0.8;svg.insertAdjacentHTML('beforeend','<g pointer-events="none">'+sel.poly.map((p,i)=>{const q=sel.poly[(i+1)%sel.poly.length],l=vlen(sub(q,p))||1,x=p[0]+(q[0]-p[0])*0.3-(q[1]-p[1])/l*r*1.5*sg,y=p[1]+(q[1]-p[1])*0.3+(q[0]-p[0])/l*r*1.5*sg;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${sel.sp.walls[i].ok?'#16803c':'#1a3b5d'}"/><text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${(fs*0.95).toFixed(1)}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${i+1}</text>`;}).join('')+'</g>');}
 }
 function txt(p,t,size,col,wt,dy=0){return `<text x="${p[0].toFixed(1)}" y="${(p[1]+dy).toFixed(1)}" font-size="${size.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${col}" font-weight="${wt}" stroke="var(--planbg)" stroke-width="${(size*0.28).toFixed(1)}" paint-order="stroke" stroke-linejoin="round">${esc(t)}</text>`;}
 
@@ -1033,6 +1090,7 @@ function renderSpaceInfo(){
   geo.spaces.forEach(S=>{
     const sum=document.getElementById('sum-'+S.sp.id),inf=document.getElementById('info-'+S.sp.id),nm=document.getElementById('nm-'+S.sp.id);
     if(nm)nm.textContent=S.sp.name||'Ruimte';
+    if(isTraced(S.sp)){const L=closeWalls(S.sp.walls);S.sp.walls.forEach((w,i)=>{const el=document.getElementById(`eff-${S.sp.id}-${i}`);if(el)el.textContent=!w.ok&&Math.abs(L[i]-num(w.len))>=1?`rekent met ${nl0(L[i])} mm`:'';});}
     if(sum)sum.textContent=S.bad?'—':`${nl2(S.net/1e6)} m²`;
     if(inf){let h='';
       if(!S.bad)h+=`<div>Oppervlak ${nl2(S.area/1e6)} m²${S.obsA?` − uitsparingen ${nl2(S.obsA/1e6)} m² = <b>${nl2(S.net/1e6)} m²</b>`:''} · omtrek ${nl2(S.perim/1000)} m</div>`;
@@ -1134,6 +1192,7 @@ function renderMaterial(){
   $('matTable').innerHTML=rows.map(([a,b,c])=>`<tr class="${c||''}"><td>${a}</td><td>${b}</td></tr>`).join('');
   let notes='';
   if(r.slivers)notes+=`<div class="warn"><span class="ic">!</span><span>${r.slivers} snippers in dit legplan. Optimaliseer de hartlijn (tab Uitzetten) voor minder verlies en minder priegelwerk.</span></div>`;
+  notes+=planWarn();
   const spare=tot-r.pess.A-r.pess.B;
   if(mt.reuse&&r.pairs.length)notes+=`<div class="note">Dit is altijd genoeg voor de hele vloer, ook als er geen restje wordt bewaard. ${spare>0?`Zonder restjes houd je dan <b>${nl0(spare)}</b> planken over voor zaagfouten.`:'Zonder restjes is er dan geen plank over voor zaagfouten.'} Gebruikt de legger de ${nl0(r.pairs.length)} restjes uit de zaaglijst, dan houd je ongeveer <b>${nl0(tot-r.opt.A-r.opt.B)}</b> planken over.</div>`;
   $('matNotes').innerHTML=notes;
@@ -1217,7 +1276,7 @@ function renderZaag(){
   if(!z.list.length){$('zaagSum').innerHTML='<div class="note">Er hoeft niets gezaagd te worden, of er is nog geen geldige ruimte.</div>';$('zaagSpaces').innerHTML=$('zaagPlan').innerHTML=$('zaagList').innerHTML='';return;}
   const S=Ss.find(x=>x.sp.id===ui.zsp)||Ss[0];ui.zsp=S.sp.id;
   const np=z.list.filter(c=>c.first).length,nr=z.list.length-np;
-  $('zaagSum').innerHTML=`<div class="note">Je zaagt <b>${nl0(np)}</b> planken voor <b>${nl0(z.list.length)}</b> plekken. ${nr?`Bij ${nl0(nr)} planken leg je het restje apart: schrijf het nummer erop. Groen in de tekening is een plek waar een restje komt.`:state.mat.reuse?'Er passen geen restjes op een andere plek.':'Restjes hergebruiken staat uit, dus elk stuk komt uit een nieuwe plank.'}</div>`;
+  $('zaagSum').innerHTML=planWarn()+`<div class="note">Je zaagt <b>${nl0(np)}</b> planken voor <b>${nl0(z.list.length)}</b> plekken. ${nr?`Bij ${nl0(nr)} planken leg je het restje apart: schrijf het nummer erop. Groen in de tekening is een plek waar een restje komt.`:state.mat.reuse?'Er passen geen restjes op een andere plek.':'Restjes hergebruiken staat uit, dus elk stuk komt uit een nieuwe plank.'}</div>`;
   $('zaagSpaces').innerHTML=Ss.length>1?Ss.map(x=>`<button type="button" class="btn${x===S?' on':''}" data-zsp="${x.sp.id}">${esc(x.sp.name)}</button>`).join(''):'';
   if(ui.zsel>z.list.length)ui.zsel=0;
   $('zaagPlan').innerHTML=zaagPlanSvg(S,z,ui.zsel);$('zaagList').innerHTML=zaagRows(S,z,ui.zsel);
@@ -1233,7 +1292,7 @@ $('zaagList').addEventListener('click',e=>{const p=e.target.closest('[data-nr]')
 $('zaagSpaces').addEventListener('click',e=>{const p=e.target.closest('[data-zsp]');if(p){ui.zsp=p.dataset.zsp;renderZaag();}});
 $('btnPrintZaag').addEventListener('click',()=>{
   const z=buildZaag();if(!z.list.length)return toast('Er hoeft niets gezaagd te worden');
-  $('printSheet').innerHTML=geo.ok.filter(S=>z.list.some(c=>c.S===S)).map((S,i)=>`<section${i?' style="break-before:page"':''}><h2>${esc(state.name)} — zaaglijst ${esc(S.sp.name)}</h2><p>Speling langs de muur: ${nl0(num(state.mat.speling))} mm, al van de maten af (niet bij stukken met een uitsnede). Groen is een plek voor een restje.</p><div class="zaagscroll">${zaagPlanSvg(S,z,0)}</div><div class="zgrid">${zaagRows(S,z,0)}</div></section>`).join('');
+  $('printSheet').innerHTML=geo.ok.filter(S=>z.list.some(c=>c.S===S)).map((S,i)=>`<section${i?' style="break-before:page"':''}><h2>${esc(state.name)} — zaaglijst ${esc(S.sp.name)}</h2><p>Speling langs de muur: ${nl0(num(state.mat.speling))} mm, al van de maten af (niet bij stukken met een uitsnede). Groen is een plek voor een restje.${unmeasured()?' <b>Let op: nog niet alle muren zijn nagemeten.</b>':''}</p><div class="zaagscroll">${zaagPlanSvg(S,z,0)}</div><div class="zgrid">${zaagRows(S,z,0)}</div></section>`).join('');
   document.body.classList.add('pz');window.print();
 });
 window.addEventListener('afterprint',()=>{if(document.body.classList.contains('pz')){document.body.classList.remove('pz');renderPrint();}});
@@ -1388,12 +1447,14 @@ function shapeFields(sp){
   if(sp.shape==='quad')return `<div class="hint" style="margin-bottom:8px">Meet de 4 muren en de diagonaal van hoek <b>linksboven → rechtsonder</b>. Daarmee ligt de vorm exact vast, ook als niets haaks is. De 2e diagonaal is ter controle.</div>
     <div class="grid">${nf(sp,'a','Bovenmuur (mm)')}${nf(sp,'b','Rechtermuur (mm)')}${nf(sp,'c','Ondermuur (mm)')}${nf(sp,'d','Linkermuur (mm)')}${nf(sp,'e','Diagonaal LB → RO (mm)')}${nf(sp,'f','Diagonaal RB → LO (controle)')}</div>`;
   if(sp.shape==='free'){
+    const tr=isTraced(sp);
     const rows=(sp.walls||[]).map((w,i)=>{const known=DIRS.some(d=>d[0]===num(w.deg))&&!w.custom;
       return `<div class="wallrow ${known?'':'c'}"><span class="no">${i+1}</span><input type="number" inputmode="decimal" data-k="len" data-wi="${i}" value="${esc(w.len)}" step="10" aria-label="Lengte muur ${i+1}">
         <select data-k="dir" data-wi="${i}" aria-label="Richting muur ${i+1}">${DIRS.map(([d,t])=>`<option value="${d}" ${known&&num(w.deg)===d?'selected':''}>${t}</option>`).join('')}<option value="c" ${known?'':'selected'}>∠ andere hoek…</option></select>
         ${known?'':`<input type="number" inputmode="decimal" data-k="deg" data-wi="${i}" value="${esc(w.deg)}" step="0.5" aria-label="Hoek in graden">`}
-        <button type="button" class="x" data-act="delWall" data-wi="${i}" aria-label="Muur verwijderen">×</button></div>`;}).join('');
-    return `<div class="hint" style="margin-bottom:8px">Loop met de klok mee langs de muren en vul per muur de lengte en richting in (zoals op de tekening: ↑ = naar boven). De laatste muur terug naar het begin mag je weglaten — die rekent de tool zelf uit.</div>
+        <button type="button" class="x" data-act="delWall" data-wi="${i}" aria-label="Muur verwijderen">×</button>${tr?`<label class="okm"><input type="checkbox" data-k="ok" data-wi="${i}" ${w.ok?'checked':''}> nagemeten</label><span class="eff" id="eff-${sp.id}-${i}"></span>`:''}</div>`;}).join('');
+    return tr?`<div class="hint" style="margin-bottom:8px">Deze ruimte komt uit een plattegrond. De nummers staan ook in de tekening. Meet op locatie elke muur met de laser en vul de maat in: de muur staat dan op nagemeten. Muren die je nog niet hebt gemeten, schuiven mee.</div>
+      <div class="walls">${rows}</div>`:`<div class="hint" style="margin-bottom:8px">Loop met de klok mee langs de muren en vul per muur de lengte en richting in (zoals op de tekening: ↑ = naar boven). De laatste muur terug naar het begin mag je weglaten — die rekent de tool zelf uit.</div>
       <div class="walls">${rows}</div><div class="btnrow"><button type="button" class="btn sm" data-act="addWall">+ Muur</button></div>`;
   }
   return '';
@@ -1448,7 +1509,7 @@ sl.addEventListener('input',e=>{
   if(t.dataset.oi!==undefined){sp.obstacles[+t.dataset.oi][k]=v;}
   else if(t.dataset.wi!==undefined){const w=sp.walls[+t.dataset.wi];
     if(k==='dir'){if(v==='c'){w.custom=true;}else{w.deg=num(v);w.custom=false;}renderSpaces();}
-    else if(k==='deg'){w.deg=num(v);}else w[k]=v;}
+    else if(k==='deg'){w.deg=num(v);}else{w[k]=v;if(k==='len'&&isTraced(sp)){w.ok=num(v)>0;const c=card.querySelector(`[data-k="ok"][data-wi="${t.dataset.wi}"]`);if(c)c.checked=w.ok;}}}
   else{
     if(k==='shape'){seedShape(sp,v);sp.shape=v;renderSpaces();}
     else if(k==='rot'){sp.rot=num(v);}
@@ -1479,6 +1540,139 @@ $('btnAddSpace').addEventListener('click',()=>{
   if(kind==='free'){sp.name='Vrije vorm';sp.shape='free';sp.walls=[{len:4000,deg:0},{len:2000,deg:270},{len:1500,deg:180},{len:2500,deg:270},{len:2500,deg:180}];}
   state.spaces.push(sp);ui.sel=sp.id;renderSpaces();schedule();
   setMode('move');toast('Sleep de nieuwe ruimte op zijn plek');
+});
+
+/* ================= plattegrond inladen ================= */
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+const pp={url:'',w:0,h:0,mm:0,ptpx:0,mode:'cal',cal:[],cur:[],polys:[],v:{x:0,y:0,k:1},pdf:null,page:1,ptr:new Map(),drag:null,moved:false};
+/* Zet de aangetikte hoeken (in beeldpunten) om naar ruimtes in mm. Een scheef gescande tekening wordt eerst rechtgezet. */
+function planSpaces(polys,mm,straight){
+  // hoofdrichting: de hoek (per kwartslag) waar de meeste muurlengte op ligt; schuine muren tellen zo niet mee
+  const E=[];polys.forEach(o=>o.pts.forEach((p,i)=>{const d=sub(o.pts[(i+1)%o.pts.length],p);E.push([Math.atan2(d[1],d[0]),vlen(d)]);}));
+  const off=(x,y)=>{const q=Math.PI/2,d=mod(x-y+q/2,q)-q/2;return d;};let cx=1,cy=0,bw=-1;
+  for(const [t] of E){let w=0,m=0;for(const [u,l] of E){const d=off(u,t);if(Math.abs(d)<2*D2R){w+=l;m+=l*d;}}if(w>bw){bw=w;const g=4*(t+m/w);cx=Math.cos(g);cy=Math.sin(g);}}
+  const th=straight?Math.atan2(cy,cx)/4:0,co=Math.cos(th),si=Math.sin(th),prev=[],all=[];
+  for(const o of polys){
+    let P=o.pts.map(([x,y])=>[(x*co+y*si)*mm,(-x*si+y*co)*mm]);
+    P=P.filter((p,i)=>vlen(sub(p,P[(i+P.length-1)%P.length]))>=20);if(P.length<3)continue;
+    if(sArea(P)<0)P.reverse();
+    let W=P.map((p,i)=>{const d=sub(P[(i+1)%P.length],p);let g=mod(Math.atan2(-d[1],d[0])/D2R,360);
+      if(straight){const n=Math.round(g/45)*45,tol=Math.min(12,Math.max(4,Math.atan2(40,vlen(d))/D2R));if(Math.abs(g-n)<=(n%90?3:tol))g=mod(n,360);}
+      return {len:vlen(d),deg:Math.round(g*10)/10,custom:false,ok:false};});
+    for(let i=0;i<W.length&&W.length>3;){const q=W[(i+1)%W.length];if(W[i].deg===q.deg){q.len+=W[i].len;W.splice(i,1);}else i++;} // extra tik halverwege een muur
+    closeWalls(W).forEach((l,i)=>{W[i].len=Math.round(l);});
+    const sp={...SPACE_DEF(),name:o.name,shape:'free',traced:true,walls:W,doors:1},L=shapeLocal(sp).pts,b=bbox(P);
+    if(L.length>=3){const c=bbox(L);sp.x=(b.x0+b.x1-(c.x1-c.x0))/2;sp.y=(b.y0+b.y1-(c.y1-c.y0))/2;sp._b=[c.x1-c.x0,c.y1-c.y0];}
+    else{sp.x=b.x0;sp.y=b.y0;sp._b=[b.x1-b.x0,b.y1-b.y0];}
+    // randen die op een paar cm na gelijk liggen met een vorige ruimte sluiten aan
+    for(const [k,i] of [['x',0],['y',1]]){let best=40,dv=0;for(const q of prev)for(const u of [q[k],q[k]+q._b[i]])for(const v of [sp[k],sp[k]+sp._b[i]])if(Math.abs(u-v)<best){best=Math.abs(u-v);dv=u-v;}sp[k]+=dv;}
+    prev.push(sp);all.push(sp);
+  }
+  const x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y));
+  all.forEach(q=>{q.x=Math.round(q.x-x0);q.y=Math.round(q.y-y0);delete q._b;});
+  return all;
+}
+const isDemo=()=>{const f=a=>JSON.stringify(a.map(q=>({...q,id:''})));return f(state.spaces)===f(DEFAULT().spaces);};
+function loadScript(src,sri){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.integrity=sri;e.crossOrigin='anonymous';e.onload=ok;e.onerror=()=>{e.remove();no(new Error('net'));};document.head.append(e);});}
+async function pdfLib(){
+  if(!window.pdfjsWorker)await loadScript(PDFJS+'pdf.worker.min.js','sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2');
+  if(!window.pdfjsLib)await loadScript(PDFJS+'pdf.min.js','sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e');
+  return window.pdfjsLib;
+}
+function setPlanImage(cv,ptpx){return new Promise((ok,no)=>cv.toBlob(b=>{if(!b)return no(new Error('beeld'));if(pp.url)URL.revokeObjectURL(pp.url);Object.assign(pp,{url:URL.createObjectURL(b),w:cv.width,h:cv.height,ptpx,mm:0,mode:'cal',cal:[],cur:[],polys:[]});ok();},'image/jpeg',0.9));}
+async function pdfPage(n){
+  const pg=await pp.pdf.getPage(n),v1=pg.getViewport({scale:1}),k=3000/Math.max(v1.width,v1.height),v=pg.getViewport({scale:k}),cv=document.createElement('canvas');
+  cv.width=Math.round(v.width);cv.height=Math.round(v.height);await pg.render({canvasContext:cv.getContext('2d'),viewport:v,background:'#fff'}).promise;
+  pp.page=n;await setPlanImage(cv,1/k);
+}
+async function openPlan(f){
+  const pdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);toast('Plattegrond openen…');
+  try{
+    if(pp.pdf){pp.pdf.destroy();pp.pdf=null;}
+    if(pdf){const lib=await pdfLib();pp.pdf=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;await pdfPage(1);}
+    else{const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,3000/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');
+      cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.drawImage(im,0,0,cv.width,cv.height);await setPlanImage(cv,0);}finally{URL.revokeObjectURL(u);}}
+  }catch(e){toast(e.message==='net'?'Een pdf openen lukt alleen met internet. Maak anders een schermafbeelding van de plattegrond.':pdf?'Deze pdf kan niet worden geopend':'Dit bestand kan niet worden geopend. Gebruik een jpg, png of pdf.');return;}
+  $('pReplace').checked=isDemo()||!state.spaces.length;$('pLen').value='';$('pScale').value='';
+  $('planDlg').hidden=false;document.body.style.overflow='hidden';fitPlan();planUi();
+}
+function closePlan(){$('planDlg').hidden=true;document.body.style.overflow='';if(pp.url)URL.revokeObjectURL(pp.url);pp.url='';if(pp.pdf){pp.pdf.destroy();pp.pdf=null;}}
+function fitPlan(){const r=$('pStage').getBoundingClientRect(),k=Math.min(r.width/pp.w,r.height/pp.h)*0.96;pp.v={k,x:(r.width-pp.w*k)/2,y:(r.height-pp.h*k)/2};drawPlan();}
+function zoomPlan(f,cx,cy){const r=$('pStage').getBoundingClientRect();if(cx===undefined){cx=r.width/2;cy=r.height/2;}const v=pp.v,k=Math.max(0.02,Math.min(12,v.k*f));v.x=cx-(cx-v.x)*k/v.k;v.y=cy-(cy-v.y)*k/v.k;v.k=k;drawPlan();}
+const toScr=p=>[p[0]*pp.v.k+pp.v.x,p[1]*pp.v.k+pp.v.y],toImg=p=>[(p[0]-pp.v.x)/pp.v.k,(p[1]-pp.v.y)/pp.v.k];
+const planNum=(id,unit)=>{let t=$(id).value.trim().replace(/\s/g,'');if(unit!==1000&&/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');return num(t);};
+function calMm(){ // mm per beeldpunt volgens de invoer
+  const s=planNum('pScale',1);if(pp.ptpx&&s>0)return pp.ptpx*25.4/72*s;
+  const u=+$('pUnit').value,l=planNum('pLen',u)*u,d=pp.cal.length===2?vlen(sub(pp.cal[1],pp.cal[0])):0;return l>0&&d>5?l/d:0;
+}
+function drawPlan(){
+  const v=pp.v,dot2=(p,i,c,r=7)=>{const q=toScr(p);return `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${r}" fill="${c}" stroke="#fff" stroke-width="2"/>`;},pt=P=>P.map(p=>toScr(p).map(z=>z.toFixed(1)).join(',')).join(' ');
+  const lab=(a,b)=>{const p=toScr(a),q=toScr(b);if(!pp.mm||Math.hypot(p[0]-q[0],p[1]-q[1])<34)return '';return `<text x="${((p[0]+q[0])/2).toFixed(1)}" y="${((p[1]+q[1])/2).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="#0f233a" stroke="#fff" stroke-width="4" paint-order="stroke">${nl0(vlen(sub(a,b))*pp.mm)}</text>`;};
+  let s=`<image href="${pp.url}" x="${v.x}" y="${v.y}" width="${pp.w*v.k}" height="${pp.h*v.k}" preserveAspectRatio="none"/>`;
+  if(pp.mode==='cal'){if(pp.cal.length===2)s+=`<polyline points="${pt(pp.cal)}" stroke="#c0392b" stroke-width="3" fill="none"/>`;s+=pp.cal.map((p,i)=>dot2(p,i,'#c0392b')).join('');}
+  else{
+    for(const o of pp.polys){s+=`<polygon points="${pt(o.pts)}" fill="rgba(22,163,74,.22)" stroke="#16803c" stroke-width="2.5"/>`+o.pts.map((p,i)=>lab(p,o.pts[(i+1)%o.pts.length])).join('');const c=toScr(labelPoint(o.pts));s+=`<text x="${c[0].toFixed(1)}" y="${c[1].toFixed(1)}" text-anchor="middle" font-size="15" font-weight="700" fill="#14532d" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(o.name)}</text>`;}
+    if(pp.cur.length){s+=`<polyline points="${pt(pp.cur)}" fill="none" stroke="#1a3b5d" stroke-width="3"/>`;for(let i=1;i<pp.cur.length;i++)s+=lab(pp.cur[i-1],pp.cur[i]);
+      s+=pp.cur.map((p,i)=>dot2(p,i,i?'#1a3b5d':'#c08a3e',i?7:10)).join('');}
+  }
+  $('pSvg').innerHTML=s;
+}
+function planUi(){
+  const cal=pp.mode==='cal';$('pCal').hidden=!cal;$('pTrace').hidden=cal;$('pPdfScale').hidden=!pp.ptpx;
+  $('pPages').hidden=!(cal&&pp.pdf&&pp.pdf.numPages>1);if(pp.pdf)$('pPageNo').textContent=`${pp.page} / ${pp.pdf.numPages}`;
+  $('pTitle').textContent=cal?'1. Schaal instellen':'2. Hoeken aantikken';
+  $('pHelp').textContent=cal?(pp.cal.length<2?'Tik de twee uiteinden aan van een maat die je kent. Hoe langer de maat, hoe nauwkeuriger.':'Vul de echte maat in. Versleep de rode punten om ze precies te leggen.'):
+    (pp.cur.length?(pp.cur.length<3?'Tik de volgende hoek aan. Slepen verschuift de tekening of een punt.':'Tik op het gouden beginpunt om de ruimte te sluiten.'):pp.polys.length?'Tik de hoeken van de volgende ruimte aan, of neem alles over.':'Loop de hoeken van een ruimte langs, langs de binnenkant van de muren.');
+  if(cal){const m=calMm();$('pCalInfo').textContent=m?`De hele afbeelding is dan ${nl1(pp.w*m/1000)} × ${nl1(pp.h*m/1000)} m. Klopt dat ongeveer?`:'Een foto van papier vertekent. Fotografeer recht van boven, of gebruik een scan of pdf.';$('pCalOk').disabled=!m;}
+  else{$('pUndo').disabled=!pp.cur.length&&!pp.polys.length;$('pCloseRoom').disabled=pp.cur.length<3;$('pApply').disabled=!pp.polys.length||pp.cur.length>0;
+    $('pRooms').innerHTML=pp.polys.map((o,i)=>`<div class="proom"><input type="text" data-pn="${i}" value="${esc(o.name)}" aria-label="Naam van ruimte ${i+1}"><b>${nl2(Math.abs(sArea(o.pts))*pp.mm*pp.mm/1e6)} m²</b><button type="button" class="btn sm danger" data-pd="${i}" aria-label="Ruimte verwijderen">×</button></div>`).join('');}
+  drawPlan();
+}
+function closeRoom(){
+  if(pp.cur.length<3)return;
+  if(selfCrosses(pp.cur))return toast('De muren kruisen elkaar. Versleep een punt of doe een stap terug.');
+  pp.polys.push({name:pp.keep||['Woonkamer','Keuken','Gang','Slaapkamer'][pp.polys.length]||`Ruimte ${pp.polys.length+1}`,pts:pp.cur});pp.keep='';pp.cur=[];planUi();
+}
+function tapPlan(q){
+  let p=toImg(q);
+  if(pp.mode==='cal'){if(pp.cal.length<2)pp.cal.push(p);}
+  else{let bd=14;for(const o of pp.polys)for(const c of o.pts){const t=toScr(c),d=Math.hypot(t[0]-q[0],t[1]-q[1]);if(d<bd&&d/pp.v.k*pp.mm<40){bd=d;p=[...c];}}pp.cur.push(p); // alleen vastklikken binnen 4 cm, anders verdwijnt een binnenmuur
+  }
+  planUi();
+}
+function loupe(p){const l=$('pLoupe');l.hidden=!p;if(!p)return;const k=Math.max(pp.v.k*2.5,0.5);l.style.backgroundImage=`url("${pp.url}")`;l.style.backgroundSize=`${pp.w*k}px ${pp.h*k}px`;l.style.backgroundPosition=`${62-p[0]*k}px ${62-p[1]*k}px`;}
+{const st=$('pStage'),loc=e=>{const r=st.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+  st.addEventListener('pointerdown',e=>{if((e.pointerType==='mouse'&&e.button))return;const q=loc(e);try{st.setPointerCapture(e.pointerId);}catch(x){}pp.ptr.set(e.pointerId,q);
+    if(pp.ptr.size>1){pp.drag=null;pp.moved=true;loupe(null);return;}
+    pp.moved=false;pp.start=q;let bd=e.pointerType==='mouse'?12:22;pp.drag=null;
+    (pp.mode==='cal'?pp.cal:pp.cur).forEach((p,i)=>{const t=toScr(p),d=Math.hypot(t[0]-q[0],t[1]-q[1]);if(d<bd){bd=d;pp.drag={p,i,off:[t[0]-q[0],t[1]-q[1]]};}});});
+  st.addEventListener('pointermove',e=>{const o=pp.ptr.get(e.pointerId);if(!o)return;const q=loc(e);
+    if(pp.ptr.size===2){const [a,b]=[...pp.ptr.values()],c=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=vlen(sub(a,b));pp.ptr.set(e.pointerId,q);const [a2,b2]=[...pp.ptr.values()],c2=[(a2[0]+b2[0])/2,(a2[1]+b2[1])/2];pp.v.x+=c2[0]-c[0];pp.v.y+=c2[1]-c[1];zoomPlan(vlen(sub(a2,b2))/Math.max(1,d),c2[0],c2[1]);return;}
+    if(!pp.moved&&Math.hypot(q[0]-pp.start[0],q[1]-pp.start[1])<6)return;
+    if(pp.drag){pp.moved=true;const n=toImg([q[0]+pp.drag.off[0],q[1]+pp.drag.off[1]]);pp.drag.p[0]=n[0];pp.drag.p[1]=n[1];loupe(n);drawPlan();}
+    else{const f=pp.moved?o:pp.start;pp.moved=true;pp.v.x+=q[0]-f[0];pp.v.y+=q[1]-f[1];drawPlan();}
+    pp.ptr.set(e.pointerId,q);});
+  const up=e=>{if(!pp.ptr.has(e.pointerId))return;pp.ptr.delete(e.pointerId);loupe(null);
+    if(e.type==='pointerup'&&!pp.moved&&!pp.ptr.size){if(pp.drag){if(pp.mode==='trace'&&pp.drag.i===0&&pp.cur.length>=3)closeRoom();}else tapPlan(loc(e));}
+    else if(pp.drag)planUi();if(!pp.ptr.size)pp.drag=null;};
+  st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
+  st.addEventListener('wheel',e=>{e.preventDefault();const q=loc(e);zoomPlan(Math.exp(-e.deltaY*0.0015),q[0],q[1]);},{passive:false});}
+$('filePlan').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)openPlan(f);});
+$('pIn').addEventListener('click',()=>zoomPlan(1.4));$('pOut').addEventListener('click',()=>zoomPlan(1/1.4));$('pFit').addEventListener('click',fitPlan);
+['pLen','pScale'].forEach(id=>$(id).addEventListener('input',()=>{if($(id).value)$(id==='pLen'?'pScale':'pLen').value='';planUi();}));$('pUnit').addEventListener('change',planUi);
+const flip=d=>{const n=pp.page+d;if(n>=1&&n<=pp.pdf.numPages)pdfPage(n).then(()=>{fitPlan();planUi();}).catch(()=>toast('Deze pagina kan niet worden geopend'));};
+$('pPrev').addEventListener('click',()=>flip(-1));$('pNext').addEventListener('click',()=>flip(1));
+$('pCalOk').addEventListener('click',()=>{const m=calMm();if(!m)return;pp.mm=m;pp.mode='trace';planUi();fitPlan();});
+$('pRecal').addEventListener('click',()=>{pp.mode='cal';planUi();fitPlan();});
+$('pUndo').addEventListener('click',()=>{if(pp.cur.length)pp.cur.pop();else if(pp.polys.length){const o=pp.polys.pop();pp.cur=o.pts;pp.keep=o.name;}planUi();});
+$('pCloseRoom').addEventListener('click',closeRoom);
+$('pRooms').addEventListener('input',e=>{const i=e.target.dataset.pn;if(i!==undefined){pp.polys[+i].name=e.target.value;drawPlan();}});
+$('pRooms').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(b){pp.polys.splice(+b.dataset.pd,1);planUi();}});
+$('pClose').addEventListener('click',e=>{const b=e.currentTarget;if((pp.polys.length||pp.cur.length)&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Zeker? Punten verdwijnen';setTimeout(()=>{delete b.dataset.sure;b.textContent='Sluiten';},3000);return;}delete b.dataset.sure;b.textContent='Sluiten';closePlan();});
+$('pApply').addEventListener('click',()=>{
+  const N=planSpaces(pp.polys,pp.mm,$('pStraight').checked);if(!N.length)return toast('De ruimtes zijn te klein. Controleer de schaal.');
+  if($('pReplace').checked)state.spaces=N;else{const b=geo.ok.length?geo.bb:{x1:0,y0:0};N.forEach(q=>{q.x+=Math.round(b.x1+(geo.ok.length?500:0));q.y+=Math.round(b.y0);});state.spaces.push(...N);}
+  state.axis.off=0;state.axis.phase=0;closePlan();ui.sel=N[0].id;renderSpaces();syncBinds();recompute();toast('Overgenomen. Meet de muren op locatie na.');
 });
 
 /* ================= projecten ================= */
