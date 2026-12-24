@@ -221,6 +221,7 @@
   .toast.on{opacity:1;transform:translateX(-50%)}
   .foot{color:var(--muted);font-size:13px;margin-top:18px;text-align:center}
   #printSheet{display:none}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:8px} .rules button{font:inherit;text-align:left;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:inherit;cursor:pointer;min-height:64px} .rules button.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)} .rules b,.rules span{display:block} .rules span{font-size:13.5px;margin-top:3px;color:var(--dim)}
   .doorrow{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) auto;gap:6px 8px;align-items:end;margin-bottom:16px} .doorrow .no{grid-row:1;align-self:end;margin-bottom:9px;font-size:13px;font-weight:700;color:#fff;background:var(--gold);border-radius:99px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center} .doorrow .dw{grid-column:2/4;grid-row:1} .doorrow .x{grid-column:4;grid-row:1} .doorrow .dt{grid-column:2;grid-row:2} .doorrow .db{grid-column:3;grid-row:2} .doorrow .dp{grid-column:2/4;grid-row:3} .doorrow .ds{grid-column:2;grid-row:4} .doorrow .dh{grid-column:3;grid-row:4}
   .planbox{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:14px 0} .planbox .hint{margin:0;flex:1;min-width:180px} .planbox label{margin:0}
   .wallrow .okm{grid-column:2;display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;min-height:32px;cursor:pointer} .wallrow .okm input{width:20px;height:20px;min-height:0;accent-color:var(--okbtn)}
@@ -508,8 +509,9 @@
               <option value="dryback">Dryback (verlijmd)</option>
             </select>
           </div>
+          <div class="full"><label id="ruleLab">Hoeveel bestellen</label><div class="rules" id="rules" role="group" aria-labelledby="ruleLab"></div></div>
           <div><label for="reserve">Reserve (%)</label><input id="reserve" type="number" inputmode="decimal" data-bind="mat.reserve" data-type="num" min="0" max="40" step="1">
-            <div class="hint">Bovenop de berekende planken, zodat de legger ruim zit. Gebruikelijk: 5% bij rechte planken, 10% bij visgraat. <button type="button" class="linkbtn" id="btnReserve" hidden>Gebruikelijk aanhouden</button></div></div>
+            <div class="hint"><span id="resHint"></span> Gebruikelijk: 5% bij rechte planken, 10% bij visgraat. <button type="button" class="linkbtn" id="btnReserve" hidden>Gebruikelijk aanhouden</button></div></div>
           <div><label for="kerf">Zaagsnede (mm)</label><input id="kerf" type="number" inputmode="decimal" data-bind="mat.kerf" data-type="num" min="0" step="0.5"></div>
           <div class="full"><label class="check"><input type="checkbox" data-bind="mat.reuse" data-type="bool"> Restjes slim hergebruiken</label></div>
         </div>
@@ -738,7 +740,7 @@ const DEFAULT=()=>({v:2,name:'Nieuw project',front:'boven',
   plank:{L:600,B:120,voegAan:false,g:3},
   pattern:{type:'visgraat',mult:1,stagger:0.5},
   axis:{angle:90,off:0,phase:0},
-  mat:{reserve:10,reserveAuto:true,reuse:true,kerf:3,speling:5,method:'click',pakStuks:0,pakM2:0,abMixed:true,plint:true,plintLen:2400,lijm:350},
+  mat:{rule:'ruim',reserve:10,reserveAuto:true,reuse:true,kerf:3,speling:5,method:'click',pakStuks:0,pakM2:0,abMixed:true,plint:true,plintLen:2400,lijm:350},
   look:{wood:'naturel',custom:'#b98b5a',wall:'wit',height:2600,bevel:true}});
 // 3D: kleurnaam, donkere en lichte tint van het hout
 const WOODS={naturel:['Naturel eiken','#a97c4c','#d3ab78'],licht:['Licht eiken','#c2a27a','#e6d0ae'],wit:['Wit gekalkt','#bfb3a2','#e5ddd0'],grijs:['Grijs eiken','#857d72','#b5ada1'],gerookt:['Gerookt eiken','#5d4330','#8d6a4c'],walnoot:['Walnoot','#4a2e1e','#7d5236'],zwart:['Zwart eiken','#26221f','#4a433d']};
@@ -764,7 +766,7 @@ function migrate(s){
       sp.walls=arr(x.walls,120).map(w=>like({len:0,deg:0,custom:false,ok:false},w));return sp;})};
   if(!/^foto:[a-z0-9]{1,16}$/i.test(out.look.wood))pick(out.look,'wood',[...Object.keys(WOODS),'eigen'],'naturel');pick(out.look,'wall',Object.keys(WALLS),'wit');if(!/^#[0-9a-f]{6}$/i.test(out.look.custom))out.look.custom=d.look.custom;
   // projecten van vóór de automatische reserve: 5 was toen de standaard, iets anders was een eigen keuze
-  const om=obj(s.mat);if(om.reserveAuto===undefined&&om.reserve!==undefined)out.mat.reserveAuto=num(om.reserve)===5;
+  pick(out.mat,'rule',['ruim','netto'],'ruim');const om=obj(s.mat);if(om.reserveAuto===undefined&&om.reserve!==undefined)out.mat.reserveAuto=num(om.reserve)===5;
   pick(out,'front',['boven','onder','links','rechts'],'boven');pick(out.pattern,'type',['visgraat','recht'],'visgraat');pick(out.mat,'method',['click','dryback'],'click');
   return out;
 }
@@ -963,7 +965,7 @@ function analyse(axis,keep){
   const pi=patternInfo(),fr=axisFrame(axis),{a,n,O}=fr,pA=pi.plankA;
   let umin=1e18,umax=-1e18,vmin=1e18,vmax=-1e18;
   for(const S of geo.ok)for(const p of S.poly){const d=sub(p,O),u=dot(d,a),v=dot(d,n);if(u<umin)umin=u;if(u>umax)umax=u;if(v<vmin)vmin=v;if(v>vmax)vmax=v;}
-  const out={pi,fr,full:{A:0,B:0},cuts:{A:[],B:[]},slivers:0,pieces:[],netCovered:0,pairs:[],pess:{A:0,B:0},opt:{A:0,B:0},order:{A:0,B:0},nCut:0,orderTot:0,topUp:0,waste:0};
+  const out={pi,fr,full:{A:0,B:0},cuts:{A:[],B:[]},slivers:0,pieces:[],netCovered:0,pairs:[],pess:{A:0,B:0},opt:{A:0,B:0},order:{A:0,B:0},nCut:0,orderTot:0,topUp:0,waste:0,rules:{ruim:{A:0,B:0,calc:0,tot:0,need:0},netto:{A:0,B:0,calc:0,tot:0,need:0}}};
   if(!geo.ok.length)return out;
   const fb=geo.bb,mg=2*(pi.L+(pi.Bu||pi.B));
   if((umax-umin+mg)*(vmax-vmin+mg)/pA>150000){out.tooMany=true;return out;}
@@ -998,10 +1000,16 @@ function analyse(axis,keep){
   out.nCut=out.cuts.A.length+out.cuts.B.length;
   out.pess={A:out.full.A+out.cuts.A.length,B:out.full.B+out.cuts.B.length};
   out.opt={A:out.pess.A-prA.length,B:out.pess.B-prB.length};
-  const base=state.mat.reuse?out.opt:out.pess,rf=1+Math.max(0,num(state.mat.reserve))/100;
-  // nooit minder dan nodig is als de legger geen enkel restje bewaart
-  const res0={A:Math.ceil(base.A*rf-1e-9),B:pi.kind==='visgraat'?Math.ceil(base.B*rf-1e-9):0};
-  out.order={A:Math.max(res0.A,out.pess.A),B:Math.max(res0.B,out.pess.B)};out.topUp=out.order.A+out.order.B-res0.A-res0.B;
+  const base=state.mat.reuse?out.opt:out.pess,rf=1+Math.max(0,num(state.mat.reserve))/100,vg=pi.kind==='visgraat';
+  // ruim: planken + reserve, en nooit minder dan nodig is als de legger geen enkel restje bewaart
+  const res0={A:Math.ceil(base.A*rf-1e-9),B:vg?Math.ceil(base.B*rf-1e-9):0};
+  const ruim={A:Math.max(res0.A,out.pess.A),B:Math.max(res0.B,out.pess.B)};ruim.calc=res0.A+res0.B;
+  // netto: vloeroppervlak + reserve, verdeeld over A en B naar behoefte, en nooit minder dan de vloer zelf vraagt
+  const T=Math.ceil(geo.net*rf/pA-1e-9),nA=vg?Math.round(T*(base.A+base.B?base.A/(base.A+base.B):0.5)):T;
+  const netto={A:Math.max(nA,base.A),B:vg?Math.max(T-nA,base.B):0};netto.calc=T;
+  for(const o of [ruim,netto]){o.tot=o.A+o.B;o.need=Math.max(0,out.pess.A-o.A)+Math.max(0,out.pess.B-o.B);o.short=o===netto&&(nA<base.A||vg&&T-nA<base.B);}
+  out.rules={ruim,netto};const use=out.rules[state.mat.rule]||ruim;
+  out.order={A:use.A,B:use.B};out.topUp=use.tot-use.calc;
   out.orderTot=out.order.A+out.order.B;
   out.waste=geo.net>0?(out.orderTot*pA/1e6-geo.net/1e6)/(geo.net/1e6):0;
   return out;
@@ -1244,7 +1252,11 @@ function renderMaterial(){
   else{rows.push(['Hele planken',`${r.full.A}`]);rows.push(['Te zagen planken',`${r.cuts.A.length}`]);}
   rows.push([`Zonder hergebruik van restjes`,`${nl0(r.pess.A+r.pess.B)} st`]);
   rows.push([`Met slim hergebruik <small>(${nl0(r.pairs.length)} restjes gebruikt)</small>`,`${nl0(r.opt.A+r.opt.B)} st`]);
-  {const bs=mt.reuse?r.opt:r.pess;rows.push([`+ reserve ${nl1(num(mt.reserve)).replace(/,0$/,"")}%${mt.reuse?'':' <small>(over het aantal zonder hergebruik)</small>'}`,`+ ${nl0(r.orderTot-r.topUp-bs.A-bs.B)} st`]);if(r.topUp)rows.push(['+ aangevuld <small>(genoeg, ook als er geen restje wordt bewaard)</small>',`+ ${nl0(r.topUp)} st`]);}
+  const pct=nl1(num(mt.reserve)).replace(/,0$/,''),net=mt.rule==='netto',ru=r.rules[net?'netto':'ruim'],saved=r.pess.A+r.pess.B-r.opt.A-r.opt.B;
+  $('rules').innerHTML=[['ruim','Altijd ruim genoeg'],['netto',`Netto + ${pct}%`]].map(([k,n])=>`<button type="button" data-rule="${k}" class="${mt.rule===k?'on':''}" aria-pressed="${mt.rule===k}"><b>${n}</b><span>${nl0(r.rules[k].tot)} planken, ${nl1(r.rules[k].tot*pA)}\u00a0m²</span></button>`).join('');
+  $('resHint').textContent=net?'Bovenop het netto vloeroppervlak.':'Bovenop de berekende planken, zodat de legger ruim zit.';
+  if(net){rows.push([`Netto oppervlak + ${pct}%`,`${nl0(ru.calc)} st`]);if(r.topUp)rows.push(['+ aangevuld <small>(minimum voor deze vloer)</small>',`+ ${nl0(r.topUp)} st`]);if(ru.need)rows.push(['Restjes die de legger moet hergebruiken',`minstens ${nl0(ru.need)} van ${nl0(saved)}`]);}
+  else{const bs=mt.reuse?r.opt:r.pess;rows.push([`+ reserve ${nl1(num(mt.reserve)).replace(/,0$/,"")}%${mt.reuse?'':' <small>(over het aantal zonder hergebruik)</small>'}`,`+ ${nl0(r.orderTot-r.topUp-bs.A-bs.B)} st`]);if(r.topUp)rows.push(['+ aangevuld <small>(genoeg, ook als er geen restje wordt bewaard)</small>',`+ ${nl0(r.topUp)} st`]);}
   const tot=r.orderTot;
   rows.push([`<b>Bestellen</b>${vis?` <small>A ${r.order.A} · B ${r.order.B}</small>`:''}<br><small>= ${nl2(tot*pA)} m² · snijverlies + reserve ${nl1(r.waste*100)}%</small>`,`${nl0(tot)} planken`,'tot']);
   let perPak=num(mt.pakStuks);if(!perPak&&num(mt.pakM2)>0)perPak=Math.max(1,Math.round(num(mt.pakM2)/pA));
@@ -1267,7 +1279,8 @@ function renderMaterial(){
   if(r.slivers)notes+=`<div class="warn"><span class="ic">!</span><span>${r.slivers} snippers in dit legplan. Optimaliseer de hartlijn (tab Uitzetten) voor minder verlies en minder priegelwerk.</span></div>`;
   notes+=planWarn();
   const spare=tot-r.pess.A-r.pess.B;
-  if(mt.reuse&&r.pairs.length)notes+=`<div class="note">Dit is altijd genoeg voor de hele vloer, ook als er geen restje wordt bewaard. ${spare>0?`Zonder restjes houd je dan <b>${nl0(spare)}</b> planken over voor zaagfouten.`:'Zonder restjes is er dan geen plank over voor zaagfouten.'} Gebruikt de legger de ${nl0(r.pairs.length)} restjes uit de zaaglijst, dan houd je ongeveer <b>${nl0(tot-r.opt.A-r.opt.B)}</b> planken over.</div>`;
+  if(net&&ru.need){const left=tot-r.opt.A-r.opt.B,all=ru.need>=saved;notes+=`<div class="warn"><span class="ic">!</span><span><b>${all?'Zeer krap.':'Krap.'}</b> ${ru.short?`Netto + ${pct}% is te weinig voor deze vloer en is aangevuld tot het minimum. `:''}De legger moet ${all?`alle ${nl0(saved)} bruikbare restjes`:`minstens ${nl0(ru.need)} van de ${nl0(saved)} bruikbare restjes`} uit de zaaglijst hergebruiken. ${left>0?`Lukt dat met alle restjes, dan blijven er ${nl0(left)} planken over voor breuk en zaagfouten.`:'Er is dan geen plank over voor breuk en zaagfouten.'} Altijd ruim genoeg is ${nl0(r.rules.ruim.tot)} planken.</span></div>`;}
+  else if(mt.reuse&&r.pairs.length)notes+=`<div class="note">Dit is altijd genoeg voor de hele vloer, ook als er geen restje wordt bewaard. ${spare>0?`Zonder restjes houd je dan <b>${nl0(spare)}</b> planken over voor zaagfouten.`:'Zonder restjes is er dan geen plank over voor zaagfouten.'} Gebruikt de legger de ${nl0(r.pairs.length)} restjes uit de zaaglijst, dan houd je ongeveer <b>${nl0(tot-r.opt.A-r.opt.B)}</b> planken over.</div>`;
   $('matNotes').innerHTML=notes;
   $('lijmRow').style.display=mt.method==='dryback'?'':'none';
   res.matText=[`Bestellijst — ${state.name}`,...rows.filter(x=>x[1]).map(([a,b])=>`${a.replace(/<br>/g,' — ').replace(/<[^>]+>/g,'')}: ${b}`)].join('\n');
@@ -1419,6 +1432,7 @@ document.addEventListener('input',e=>{
 $('preset').addEventListener('change',e=>{if(e.target.value==='custom')return;const [l,b]=e.target.value.split(',').map(Number);state.plank.L=l;state.plank.B=b;
   if(l/b<3&&state.pattern.type==='visgraat'){state.pattern.type='recht';state.pattern.stagger=l===b?0:0.5;toast('Patroon op “rechte planken / tegels” gezet');}
   syncBinds();schedule();});
+$('rules').addEventListener('click',e=>{const b=e.target.closest('[data-rule]');if(!b)return;state.mat.rule=b.dataset.rule;recompute();const n=$('rules').querySelector('.on');if(n)n.focus();});
 $('btnReserve').addEventListener('click',()=>{state.mat.reserveAuto=true;recompute();});
 $('projName').addEventListener('input',e=>{state.name=e.target.value;save();});
 $('offR').addEventListener('input',e=>{state.axis.off=num(e.target.value);syncBinds(['axis.off']);schedule();});

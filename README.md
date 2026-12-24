@@ -11,7 +11,7 @@ Open `index.html` in een browser (ook op telefoon). Geen installatie, geen inter
 - **Patronen**: visgraat enkel/dubbel/driedubbel, rechte planken (½, ⅓, ¼ verband), tegels.
 - **Echte snij-analyse**: elke plank wordt tegen de plattegrond geknipt → hele planken, zaagstukken, snippers, A/B-aantallen, hergebruik van restjes.
 - **Uitzetten**: hartlijn, puntlijn, eerste punt en maten vanaf een echte muur; slim optimaliseren.
-- **Materiaal**: bestellijst met pakken, plinten, ondervloer/lijm, profielen.
+- **Materiaal**: bestellijst met pakken, plinten, ondervloer/lijm, profielen. Keuze tussen *altijd ruim genoeg* (ook als er geen restje wordt bewaard) en *netto + reserve*, met een waarschuwing als dat krap is.
 - **3D-beeld**: de berekende vloer in de kamer, van boven of rondlopend, met houtkleur en wandkleur, of een foto van een echte plank (tot 6 per vloer, bewaard op het apparaat). Werkt zonder internet.
 - **Zaaglijst**: elk zaagstuk genummerd op de tekening, met zaagmaten per plank en welk restje waar terugkomt; ook af te drukken.
 - Projecten bewaren, export/import, deel-link, afdrukken.
