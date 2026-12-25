@@ -247,13 +247,13 @@ map.addEventListener('pointerdown',e=>{map.setPointerCapture(e.pointerId);ptr.se
  if(ptr.size===2){tip();if(drag?.p&&drag.moved){store();draw()}drag=null;const[a,b]=[...ptr.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);return}
  const q=loc(e),hit=mode&&mode!=='plaats'?null:under(e),p=hit&&!mode&&(e.pointerType!=='touch'||hit.id===sel)?hit:null;tip(hit);drag={p,hit,q,sx:e.clientX,sy:e.clientY,ox:p?.x,oy:p?.y,moved:false}});
 map.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,e);
- if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(d&&pinch)zoom(pinch/d,loc({clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2}));pinch=d;return}
+ if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(d&&pinch)zoom((pinch/d)**.7,loc({clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2}));pinch=d;return}
  if(!drag)return;if(!drag.moved){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;drag.moved=true;tip();if(drag.p){mark();sel=drag.p.id}}
  const q=loc(e);if(drag.p){const p=drag.p;p.x=Math.min(S.W,Math.max(0,Math.round((drag.ox+q.x-drag.q.x)*5)/5));p.y=Math.min(S.H,Math.max(0,Math.round((drag.oy+q.y-drag.q.y)*5)/5));drawMap()}
  else{view.x+=drag.q.x-q.x;view.y+=drag.q.y-q.y;setView()}});
 const up=e=>{ptr.delete(e.pointerId);const d=drag;drag=null;if(!d)return;if(d.moved){if(d.p){store();draw()}return}if(e.type==='pointercancel')return;if(mode==='plaats'){if(!d.hit)return;if(d.hit.name)return toast(`Plek ${d.hit.nr} is al van ${d.hit.name}. De witte plekken zijn vrij.`);const i=S.ins.find(i=>i.id===kiest);mode=null;geef(i,d.hit);location.hash='inschrijvingen';return}if(mode)return tap(d.q);sel=d.hit?d.hit.id:0;draw();tip(d.hit)};
 map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
-map.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87,loc(e))},{passive:false});
+map.addEventListener('wheel',e=>{e.preventDefault();const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1)*(e.ctrlKey?.004:.0006);zoom(Math.exp(Math.max(-.06,Math.min(.06,d))),loc(e))},{passive:false});
 function begin(m,t){mode=m;pts=[];sel=0;draw();toast(t);map.scrollIntoView({block:'center'})}
 function tap(q){pts.push(q);
  if(mode==='gate'){const c=pts[0];mode=null;pts=[];return ask('Hoe heet deze ingang?','text','',v=>change(()=>S.gates.push({id:Math.max(0,...S.gates.map(g=>g.id))+1,name:v,x:c.x,y:c.y})))}
@@ -295,7 +295,7 @@ const centre=()=>{const r=map.getBoundingClientRect();return{x:view.x+view.w/2,y
 $('add').onclick=()=>change(()=>sel=fresh(centre()).id);
 $('addrow').onclick=()=>change(()=>{const c=centre();for(let i=-2;i<3;i++)sel=fresh({x:c.x+i*5,y:c.y}).id});
 $('undo').onclick=()=>{if(!hist.length)return;const w=S.W;S=JSON.parse(hist.pop());if(!P(sel))sel=0;if(S.W!==w)view=null;store();draw()};
-$('zin').onclick=()=>zoom(.7);$('zout').onclick=()=>zoom(1.4);$('zfit').onclick=()=>{whole=true;view=null;setView()};
+$('zin').onclick=()=>zoom(.8);$('zout').onclick=()=>zoom(1.25);$('zfit').onclick=()=>{whole=true;view=null;setView()};
 addEventListener('keydown',e=>{if(!sel||$('dlg').open||$('v-plattegrond').hidden||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const m={ArrowLeft:[-.2,0],ArrowRight:[.2,0],ArrowUp:[0,-.2],ArrowDown:[0,.2]}[e.key];if(!m)return;e.preventDefault();change(()=>{const p=P(sel);p.x=Math.round((p.x+m[0])*5)/5;p.y=Math.round((p.y+m[1])*5)/5})});
 
 function swap(p){const d=$('dlg');d.innerHTML=`<h2>Plek ${esc(p.nr)} wisselen</h2><p>${esc(p.name||'Deze vrije plek')} ruilt van plek, ingang en aanrijtijd met:</p><select id="sw" aria-label="Wisselen met">${S.P.filter(o=>o!==p).sort((a,b)=>!!a.name-!!b.name||a.nr-b.nr).map(o=>`<option value="${o.id}">${esc(o.nr)}. ${esc(o.name||'Vrije plek')}</option>`).join('')}</select><div class="row" style="margin-top:14px"><button class="main" id="swok" ${S.P.length<2?'disabled':''}>Wissel</button><button data-close>Annuleren</button></div>`;d.showModal();
