@@ -17,9 +17,3 @@ Open `index.html` in een browser (ook op telefoon). Geen installatie, geen inter
 - Projecten bewaren, export/import, deel-link, afdrukken.
 
 `archief/visgraat-uitzet-v1.html` is de oorspronkelijke versie.
-
-## Jaarmarkt planner (proefversie)
-
-`jaarmarkt/index.html` is een losse tool: kramen op schaal op de kaart zetten, aanrijtijden verdelen, een kaartje per standhouder, een lijst voor de kramenbouwer en afvinken op de marktdag. Opent met een voorbeeldmarkt in het centrum van Lisse; een eigen kaart of foto inladen kan ook. Alles blijft op het apparaat zelf.
-
-Kaartgegevens van Lisse: © OpenStreetMap-bijdragers (ODbL), via Overture Maps.
