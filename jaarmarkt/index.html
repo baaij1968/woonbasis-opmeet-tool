@@ -40,6 +40,7 @@ label{display:block;font-size:14px;font-weight:600}
 .plan{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
 .mapbox{position:relative}
 #map{display:block;width:100%;height:min(66vh,640px);min-height:340px;background:var(--ground);border-radius:14px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#tip{position:absolute;z-index:2;pointer-events:none;background:var(--bg);color:var(--ink);border:2px solid var(--blauw);border-radius:9px;padding:5px 10px;font-size:15px;line-height:1.25;font-weight:600;width:max-content;max-width:220px;box-shadow:0 3px 10px #0004}#tip small{display:block;font-size:13px;font-weight:400}#tip.vrij{border-color:var(--groen)}
 .zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}.zoom button{width:44px;padding:0;font-size:22px}
 .side{background:var(--field);border-radius:14px;padding:16px}
 details{margin-top:16px}summary{cursor:pointer;font-weight:600;padding:10px 0}
@@ -74,7 +75,7 @@ dialog{border:0;border-radius:16px;padding:20px;width:min(480px,calc(100vw - 24p
  <div id="checks" aria-live="polite"></div>
  <div class="row" style="margin-bottom:12px"><button class="main" id="add">Plek erbij</button><button id="addrow">Rij van 5 erbij</button><button id="undo">Ongedaan maken</button></div>
  <div class="plan"><div>
-  <div class="mapbox"><svg id="map" role="img" aria-label="Plattegrond met kramen"></svg>
+  <div class="mapbox"><svg id="map" role="img" aria-label="Plattegrond met kramen"></svg><div id="tip" role="status" hidden></div>
   <div class="zoom"><button id="zin" aria-label="Inzoomen">+</button><button id="zout" aria-label="Uitzoomen">−</button><button id="zfit" aria-label="Hele kaart tonen" style="font-size:14px">Alles</button></div></div>
   <p class="soft" style="margin-top:8px">De donkere rand van een kraam is de verkoopkant. Het blauwe pad is de vrije doorgang. Rood gestreept is een kraam van de verhuurder, geel een verkoopwagen en groen een eigen kraam of tent.<br><span id="credit">Kaart © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">OpenStreetMap-bijdragers</a>, via Overture Maps</span></p>
  </div>
@@ -178,18 +179,29 @@ const map=$('map');
 function setView(){const r=map.getBoundingClientRect();if(!r.width)return;const a=r.height/r.width;if(!view){let w=Math.max(S.W,S.H/a),x=S.W/2,y=S.H/2;if(!whole&&S.map==='lisse'){w=Math.min(w,r.width<500?95:190);x=95+w*.2;y=48+w*.12}view={x:x-w/2,y:y-w*a/2,w}}map.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.w*a}`)}
 function drawMap(){const b=problems();map.innerHTML=mapInner(sel,new Set(b.flatMap(x=>x.ids)));setView();return b}
 const loc=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse());return{x:q.x,y:q.y}};
-function zoom(f,c){if(!view)return;const r=map.getBoundingClientRect(),a=r.height/r.width;c||={x:view.x+view.w/2,y:view.y+view.w*a/2};const w=Math.min(Math.max(S.W,S.H/a)*1.5,Math.max(12,view.w*f));f=w/view.w;view={x:c.x-(c.x-view.x)*f,y:c.y-(c.y-view.y)*f,w};setView()}
+function zoom(f,c){if(!view)return;tip();const r=map.getBoundingClientRect(),a=r.height/r.width;c||={x:view.x+view.w/2,y:view.y+view.w*a/2};const w=Math.min(Math.max(S.W,S.H/a)*1.5,Math.max(12,view.w*f));f=w/view.w;view={x:c.x-(c.x-view.x)*f,y:c.y-(c.y-view.y)*f,w};setView()}
 
+// vakje met de standhouder, bij muis of vinger op een plek
+let tipId=0;const free=p=>!p.name||p.st==='niet';
+function tip(p){const t=$('tip');if(!p){tipId=0;t.hidden=true;return}
+ if(tipId!==p.id||t.hidden){tipId=p.id;t.className=free(p)?'vrij':'';t.innerHTML=free(p)?`Beschikbaar<small>plek ${esc(p.nr)}</small>`:`${esc(p.name)}<small>plek ${esc(p.nr)}${p.goods?', '+esc(p.goods):''}</small>`;t.hidden=false}
+ const c=new DOMPoint(p.x,p.y).matrixTransform(map.getScreenCTM()),m=map.getBoundingClientRect(),R=Math.hypot(p.w,p.d)/2*map.getScreenCTM().a+10,x=c.x-m.left,y=c.y-m.top,up=y-R-t.offsetHeight;
+ t.style.left=Math.max(4,Math.min(m.width-t.offsetWidth-4,x-t.offsetWidth/2))+'px';t.style.top=(up>4?up:y+R)+'px'}
+// een vinger is grover dan een muis: ook vlak naast een kraam telt
+function under(e){const g=e.target.closest?.('[data-id]');if(g)return P(+g.dataset.id);if(e.pointerType!=='touch')return null;
+ const k=map.getScreenCTM().a,q=loc(e);let b=null,d=22/k;for(const p of S.P){const n=Math.hypot(p.x-q.x,p.y-q.y);if(n<d){d=n;b=p}}return b}
+map.addEventListener('pointermove',e=>{if(!ptr.size&&!mode&&e.pointerType!=='touch')tip(under(e))});
+map.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')tip()});
 const ptr=new Map();let drag=null,pinch=0;
 map.addEventListener('pointerdown',e=>{map.setPointerCapture(e.pointerId);ptr.set(e.pointerId,e);
- if(ptr.size===2){if(drag?.p&&drag.moved){store();draw()}drag=null;const[a,b]=[...ptr.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);return}
- const q=loc(e),g=e.target.closest('[data-id]'),p=!mode&&g?P(+g.dataset.id):null;drag={p,q,sx:e.clientX,sy:e.clientY,ox:p?.x,oy:p?.y,moved:false}});
+ if(ptr.size===2){tip();if(drag?.p&&drag.moved){store();draw()}drag=null;const[a,b]=[...ptr.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);return}
+ const q=loc(e),hit=mode?null:under(e),p=hit&&(e.pointerType!=='touch'||hit.id===sel)?hit:null;tip(hit);drag={p,hit,q,sx:e.clientX,sy:e.clientY,ox:p?.x,oy:p?.y,moved:false}});
 map.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,e);
  if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(d&&pinch)zoom(pinch/d,loc({clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2}));pinch=d;return}
- if(!drag)return;if(!drag.moved){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;drag.moved=true;if(drag.p){mark();sel=drag.p.id}}
+ if(!drag)return;if(!drag.moved){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;drag.moved=true;tip();if(drag.p){mark();sel=drag.p.id}}
  const q=loc(e);if(drag.p){const p=drag.p;p.x=Math.min(S.W,Math.max(0,Math.round((drag.ox+q.x-drag.q.x)*5)/5));p.y=Math.min(S.H,Math.max(0,Math.round((drag.oy+q.y-drag.q.y)*5)/5));drawMap()}
  else{view.x+=drag.q.x-q.x;view.y+=drag.q.y-q.y;setView()}});
-const up=e=>{ptr.delete(e.pointerId);const d=drag;drag=null;if(!d)return;if(d.moved){if(d.p){store();draw()}return}if(e.type==='pointercancel')return;if(mode)return tap(d.q);sel=d.p?d.p.id:0;draw()};
+const up=e=>{ptr.delete(e.pointerId);const d=drag;drag=null;if(!d)return;if(d.moved){if(d.p){store();draw()}return}if(e.type==='pointercancel')return;if(mode)return tap(d.q);sel=d.hit?d.hit.id:0;draw();tip(d.hit)};
 map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
 map.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87,loc(e))},{passive:false});
 function begin(m,t){mode=m;pts=[];sel=0;draw();toast(t);map.scrollIntoView({block:'center'})}
@@ -205,7 +217,7 @@ function ask(t,type,val,ok){draw();const d=$('dlg');d.innerHTML=`<form><label fo
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg')||e.target.closest('[data-close]'))$('dlg').close()});
 
 function side(){const p=P(sel);if(mode){$('side').innerHTML=`<h3>${{scale:'Tik twee punten aan waarvan je de afstand weet',lane:'Tik het begin en het einde van de doorgang aan',gate:'Tik aan waar de auto\'s binnenkomen'}[mode]}</h3><button data-a="stop">Annuleren</button>`;return}
- if(!p){const k=S.P.filter(p=>p.name&&p.st!=='niet').length;$('side').innerHTML=`<h3>${S.P.length} plekken, ${S.P.length-k} vrij</h3><p>Tik een kraam aan om de gegevens te zien, of sleep hem naar een andere plek.</p><label for="pick">Kies uit de lijst</label><select id="pick"><option value="">Standhouder of plek</option>${[...S.P].sort((a,b)=>a.nr-b.nr).map(p=>`<option value="${p.id}">${esc(p.nr)}. ${esc(p.name||'Vrije plek')}</option>`).join('')}</select>`;return}
+ if(!p){const k=S.P.filter(p=>p.name&&p.st!=='niet').length;$('side').innerHTML=`<h3>${S.P.length} plekken, ${S.P.length-k} vrij</h3><p>Tik een kraam aan om de gegevens te zien, of sleep hem naar een andere plek. Met je vinger werkt slepen zodra je de kraam hebt aangetikt.</p><label for="pick">Kies uit de lijst</label><select id="pick"><option value="">Standhouder of plek</option>${[...S.P].sort((a,b)=>a.nr-b.nr).map(p=>`<option value="${p.id}">${esc(p.nr)}. ${esc(p.name||'Vrije plek')}</option>`).join('')}</select>`;return}
  const f=(k,l,t='text',x='',c='')=>`<label class="${c}">${l}<input id="f-${k}" data-f="${k}" type="${t}" ${x} value="${esc(p[k])}"></label>`;
  $('side').innerHTML=`<div class="grid">${f('name','Standhouder','text','placeholder="Nog vrij"','full')}${f('goods','Verkoopt','text','','full')}${f('nr','Pleknummer','number','min="1"')}${f('tel','Telefoon','tel')}
  <label class="full">Soort<select id="f-kind" data-f="kind">${Object.entries(KIND).map(([k,v])=>`<option value="${k}" ${p.kind===k?'selected':''}>${v}</option>`).join('')}</select></label>
@@ -282,6 +294,7 @@ const SET={name:'name',date:'date',open:'open',lane:'laneW',park:'park',start:'s
 for(const[i,k]of Object.entries(SET))$('s-'+i).onchange=e=>{let v=e.target.value.trim();if(e.target.type==='number'){v=parseFloat(v);if(!(v>=+e.target.min&&v<=+e.target.max)){draw();return toast(`Kies een getal van ${e.target.min} tot ${e.target.max}.`)}if(k==='per'||k==='slot')v=Math.round(v)}if(e.target.type==='time'&&!v)return draw();mark();S[k]=v;store();setTimeout(draw,150)};
 
 function draw(){
+ tip();
  $('ttl').textContent=S.name||'Jaarmarkt';$('sub').textContent=[dateText(),`open om ${S.open} uur`].filter(Boolean).join(', ');
  for(const[i,k]of Object.entries(SET))if(document.activeElement!==$('s-'+i))$('s-'+i).value=S[k];$('undo').disabled=!hist.length;
  $('credit').hidden=S.map!=='lisse';const b=drawMap();$('checks').innerHTML=b.length?b.slice(0,3).map(x=>`<p class="note">${esc(x.t)} <button data-go="${x.ids[0]}">Bekijk plek</button></p>`).join('')+(b.length>3?`<p>En nog ${b.length-3} aandachtspunten.</p>`:''):S.P.length&&S.lanes.length?'<p class="note good">Alle plekken passen en de doorgang is vrij.</p>':'';
