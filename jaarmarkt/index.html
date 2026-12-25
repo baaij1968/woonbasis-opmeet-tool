@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jaarmarkt planner</title>
-<meta name="claude:search" content="Planner voor een jaarmarkt of braderie. De organisator sleept kramen over een plattegrond op schaal, verdeelt aan- en afrijtijden per ingang, ziet waar stroom nodig is en waar gebakken wordt, maakt een kaartje per standhouder en vinkt op de marktdag af wie er is. Blauw, geel, groen en rood, met een luifel bovenaan. Opent met een voorbeeldmarkt op de kaart van het centrum van Lisse. Ook: marktindeling, kramenplan, market stall planner.">
+<meta name="claude:search" content="Planner voor een jaarmarkt of braderie. De organisator sleept kramen over een plattegrond op schaal, verdeelt aan- en afrijtijden per ingang, ziet waar stroom nodig is en waar gebakken wordt, maakt een kaartje per standhouder en vinkt op de marktdag af wie er is; vrijwilligers hebben een eigen scherm met grote knoppen. Blauw, geel, groen en rood, met een luifel bovenaan. Opent met een voorbeeldmarkt op de kaart van het centrum van Lisse. Ook: marktindeling, kramenplan, market stall planner.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a24);--ink:light-dark(#12283a,#eef5fb);--soft:light-dark(#4d6272,#b3c5d3);--line:light-dark(#d3dee7,#2f4556);--field:light-dark(#eef5fb,#182835);
@@ -63,6 +63,12 @@ dialog{border:0;border-radius:16px;padding:20px;width:min(480px,calc(100vw - 24p
 .big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:14px}.big b{display:block;font-size:34px;line-height:1.1;font-weight:800}
 .ticket svg{display:block;width:100%;height:210px;background:var(--ground)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;max-width:calc(100vw - 32px);width:max-content;z-index:9}
+.vol nav,.vol #sub,.vol .foot{display:none}.vol main{max-width:680px}
+#v-vrijwilliger{font-size:18px}#v-vrijwilliger h2{margin:26px 0 8px}#v-vrijwilliger label{font-size:17px}#vq,#vpost{font-size:20px;min-height:56px;margin-top:4px}
+.vk{background:var(--field);border-radius:14px;padding:14px;margin-bottom:12px}.vk>div:first-child{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;margin-bottom:12px}
+.vk .nr{font-size:28px;min-width:62px;height:62px;margin:0}.vk b{font-size:21px;line-height:1.2;display:block}
+.vk button,#vherstel button,.vbreed{min-height:60px;font-size:19px;width:100%}.vk .twee{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.vk .twee button{min-height:50px;font-size:17px}
+#vherstel{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:12px;align-items:center;background:var(--ok);border-radius:14px;padding:12px 14px;margin:14px 0;position:sticky;top:8px;z-index:3}
 @media(max-width:860px){.plan{grid-template-columns:minmax(0,1fr)}#map{height:52vh}}
 @media(max-width:560px){.count{grid-template-columns:repeat(2,minmax(0,1fr))}.item{grid-template-columns:auto minmax(0,1fr)}.item .row{grid-column:1/-1}}
 @media print{header p,nav,.awning,button,.noprint,.btn{display:none!important}main{padding:0}}
@@ -105,11 +111,17 @@ dialog{border:0;border-radius:16px;padding:20px;width:min(480px,calc(100vw - 24p
 </section>
 
 <section id="v-marktdag" hidden>
- <div class="row seg" role="group" aria-label="Dagdeel"><button data-dag="o">Ochtend: aankomst</button><button data-dag="a">Avond: naar huis</button></div><h2 id="dh"></h2><div class="count" id="count"></div>
+ <div class="row seg" role="group" aria-label="Dagdeel"><button data-dag="o">Ochtend: aankomst</button><button data-dag="a">Avond: naar huis</button></div><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 id="dh" style="margin:0"></h2><a class="btn main" style="text-decoration:none" href="#vrijwilliger">Scherm voor vrijwilligers</a></div><div class="count" id="count"></div>
  <label>Zoek op naam, waar of pleknummer<input id="q" type="search"></label><div class="list" id="mlist" style="margin-top:12px"></div>
  <div class="row" style="margin-top:16px"><button id="reset">Marktdag opnieuw beginnen</button></div>
 </section>
-<p class="soft noprint" style="margin-top:32px;font-size:14px">Proefversie, niet van de organisatie in Lisse. De kaart is echt; de standhouders, plekken, ingangen en datum zijn een voorbeeld. Alles wordt alleen op dit apparaat bewaard.</p>
+<section id="v-vrijwilliger" hidden>
+ <label>Zoek op naam of pleknummer<input id="vq" type="search" autocomplete="off"></label>
+ <div id="vherstel" role="status" hidden></div><div id="vlijst"></div>
+ <div style="margin-top:32px"><label>Bij welke ingang sta je?<select id="vpost"></select></label>
+ <div class="row seg" role="group" aria-label="Dagdeel" style="margin:14px 0"><button data-dag="o">Ochtend</button><button data-dag="a">Avond</button><a class="btn" style="text-decoration:none" href="#marktdag">Terug naar het overzicht</a></div></div>
+</section>
+<p class="soft noprint foot" style="margin-top:32px;font-size:14px">Proefversie, niet van de organisatie in Lisse. De kaart is echt; de standhouders, plekken, ingangen en datum zijn een voorbeeld. Alles wordt alleen op dit apparaat bewaard.</p>
 </main>
 <dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
 <script>
@@ -290,8 +302,27 @@ function drawEve(){const A=S.P.filter(p=>!free(p)),q=$('q').value.toLowerCase().
  $('count').innerHTML=Object.entries(AV).map(([k,v])=>`<button data-filt="${k||'x'}" aria-pressed="${filt===(k||'x')}"><b>${A.filter(p=>p.av===k).length}</b>${v}</button>`).join('');
  $('mlist').innerHTML=A.filter(p=>(!filt||(p.av||'x')===filt)&&(!q||`${p.nr} ${p.name} ${p.goods}`.toLowerCase().includes(q))).sort((a,b)=>o[a.av]-o[b.av]||(a.back||'99').localeCompare(b.back||'99')||a.nr-b.nr).map(p=>{const late=today&&p.back&&((!p.av&&now>mins(p.back)+10)||(p.av==='laden'&&now>mins(p.back)+S.slot));
  return`<div class="item ${late?'late':''} ${p.av==='thuis'?'done':''}"><span class="nr">${esc(p.nr)}</span><div><b>${esc(p.name)}</b><small>${AV[p.av]}, ${esc(p.back||'geen tijd')} via ${esc(gname(p.gate))}${late?', later dan gepland':''}${p.tel?', '+esc(p.tel):''}</small></div><div class="row">${{'':`<button class="main" data-av="laden" data-id="${p.id}">Auto is er</button>`,laden:`<button class="main" data-av="thuis" data-id="${p.id}">Plek is leeg</button><button data-av="" data-id="${p.id}">Terug</button>`,thuis:`<button data-av="laden" data-id="${p.id}">Terug</button>`}[p.av]}<button data-map="${p.id}">Kaart</button></div></div>`}).join('')||'<p style="padding-top:12px">Niemand gevonden met deze keuze.</p>'}
+// vrijwilligersscherm: zoeken en aantikken, meer niet
+let post=0,laatst=null,alles='';try{post=+localStorage.getItem('jaarmarkt-post')||0}catch(e){}
+function volCard(p){const av=dag==='a',K=av?'av':'st',t=av?p.back:p.time,b=(v,l,c='')=>`<button class="${c}" data-doe="${v}" data-k="${K}" data-id="${p.id}">${l}</button>`,waar=`<button data-waar="${p.id}">Waar is dat?</button>`;
+ if(!p.name)return`<div class="vk"><div><span class="nr">${esc(p.nr)}</span><div><b>Beschikbaar</b>Deze plek is nog vrij</div></div>${waar}</div>`;
+ const s=p[K],niet=p.st==='niet',sub=niet?'Komt niet, de plek is beschikbaar':av?{'':`Auto welkom om ${t||'nog onbekend'}`,laden:'Aan het inladen',thuis:'Naar huis'}[s]:{'':`Verwacht om ${t||'nog onbekend'}`,lost:'Aan het lossen',weg:'Klaar, auto is weg'}[s];
+ let k;if(niet)k=av?waar:`<button class="main" data-doe="" data-k="st" data-id="${p.id}">Komt toch</button><div class="twee">${waar}</div>`;
+ else if(av)k={'':b('laden','Auto is er','main'),laden:b('thuis','Plek is leeg','main'),thuis:''}[s]+`<div class="twee">${waar}</div>`;
+ else k={'':b('lost','Is er','main'),lost:b('weg','Auto is weg','main'),weg:''}[s]+`<div class="twee">${waar}${s?'':b('niet','Komt niet')}</div>`;
+ return`<div class="vk"><div><span class="nr">${esc(p.nr)}</span><div><b>${esc(p.name)}</b>${esc(sub)}</div></div>${k}</div>`}
+function drawVol(){const av=dag==='a',K=av?'av':'st',T=av?'back':'time',q=$('vq').value.toLowerCase().trim();if(!S.gates.some(g=>g.id===post))post=0;
+ $('vpost').innerHTML='<option value="0">Alle ingangen</option>'+S.gates.map(g=>`<option value="${g.id}" ${g.id===post?'selected':''}>${esc(g.name)}</option>`).join('');
+ const o=(a,b)=>(a[T]||'99').localeCompare(b[T]||'99')||a.nr-b.nr;let h='';
+ if(q){const L=S.P.filter(p=>/^\d+$/.test(q)?String(p.nr)===q:`${p.name||'beschikbaar'} ${p.goods}`.toLowerCase().includes(q)).sort(o);h=L.slice(0,10).map(volCard).join('')||'<p style="margin-top:20px">Niemand gevonden. Zoeken op pleknummer kan ook.</p>';if(L.length>10)h+=`<p>Nog ${L.length-10} gevonden. Met een paar letters meer vind je sneller de juiste.</p>`}
+ else for(const[v,t,leeg]of av?[['','Auto wordt verwacht','Iedereen is geweest.'],['laden','Aan het inladen','Er is nu niemand aan het inladen.']]:[['','Wordt verwacht','Iedereen is er. Mooi werk!'],['lost','Aan het lossen','Er is nu niemand aan het lossen.']]){
+  const L=S.P.filter(p=>!free(p)&&p[K]===v&&(!post||p.gate===post)).sort(o),m=alles===(v||'x');h+=`<h2>${t}: ${L.length}</h2>${L.slice(0,m?999:3).map(volCard).join('')||`<p>${leeg}</p>`}${L.length>3?`<button class="vbreed" data-alles="${v||'x'}">${m?'Minder tonen':'Alle '+L.length+' tonen'}</button>`:''}`}
+ $('vlijst').innerHTML=h;$('vherstel').hidden=!laatst;if(laatst)$('vherstel').innerHTML=`<span>${esc(laatst.t)}</span><button data-herstel="1">Herstel</button>`}
+function waar(p){const d=$('dlg'),old=sel;sel=0;const pic=mapInner(p.id,new Set()).replaceAll('#aw','#aw2').replace('id="aw"','id="aw2"');sel=old;
+ d.innerHTML=`<div class="ticket"><div class="top"><h2 style="margin:0">Plek ${esc(p.nr)}</h2>${esc(p.name||'Beschikbaar')}</div><svg style="height:300px" viewBox="${p.x-35} ${p.y-24} 70 48" role="img" aria-label="De plek op de kaart">${pic}</svg><div>Aanrijden via <b>${esc(gname(p.gate))}</b></div></div><button class="main" data-close style="width:100%;min-height:56px">Sluiten</button>`;d.showModal()}
+$('vq').oninput=()=>drawVol();$('vpost').onchange=e=>{post=+e.target.value;try{localStorage.setItem('jaarmarkt-post',post)}catch(x){}drawVol()};
 function clock(){const n=new Date();return{today:[n.getFullYear(),String(n.getMonth()+1).padStart(2,'0'),String(n.getDate()).padStart(2,'0')].join('-')===S.date,now:n.getHours()*60+n.getMinutes()}}
-function drawDay(){document.querySelectorAll('[data-dag]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dag===dag));$('dh').textContent=dag==='a'?'Wie gaat er naar huis?':'Wie is er al?';if(dag==='a')return drawEve();
+function drawDay(){drawVol();document.querySelectorAll('[data-dag]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dag===dag));$('dh').textContent=dag==='a'?'Wie gaat er naar huis?':'Wie is er al?';if(dag==='a')return drawEve();
  const A=S.P.filter(p=>p.name),q=$('q').value.toLowerCase().trim(),{today,now}=clock();
  $('count').innerHTML=Object.entries(ST).map(([k,v])=>`<button data-filt="${k||'x'}" aria-pressed="${filt===(k||'x')}"><b>${A.filter(p=>p.st===k).length}</b>${v}</button>`).join('');
  const o={lost:0,'':1,weg:2,niet:3};
@@ -300,7 +331,10 @@ function drawDay(){document.querySelectorAll('[data-dag]').forEach(b=>b.setAttri
  return`<div class="item ${late?'late':''} ${p.st==='weg'||p.st==='niet'?'done':''}"><span class="nr">${esc(p.nr)}</span><div><b>${esc(p.name)}</b><small>${ST[p.st]}, ${esc(p.time||'geen tijd')} via ${esc(gname(p.gate))}${late?(p.st?', lostijd voorbij':', later dan gepland'):''}${p.tel?', '+esc(p.tel):''}</small></div><div class="row">${{'':`<button class="main" data-st="lost" data-id="${p.id}">Aangekomen</button><button data-st="niet" data-id="${p.id}">Komt niet</button>`,lost:`<button class="main" data-st="weg" data-id="${p.id}">Auto is weg</button><button data-st="" data-id="${p.id}">Terug</button>`,weg:`<button data-st="lost" data-id="${p.id}">Terug</button>`,niet:`<button data-st="" data-id="${p.id}">Komt toch</button>`}[p.st]}<button data-swap="${p.id}">Wisselen</button><button data-map="${p.id}">Kaart</button></div></div>`}).join('')||'<p style="padding-top:12px">Niemand gevonden met deze keuze.</p>'}
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.card)card(P(+d.card));if(d.swap)swap(P(+d.swap));if(d.map){sel=+d.map;const p=P(sel);location.hash='plattegrond';show();const r=map.getBoundingClientRect(),w=40;view={x:p.x-w/2,y:p.y-w*r.height/r.width/2,w};draw();map.scrollIntoView({block:'center'})}
- if(d.built)change(()=>{const p=P(+d.built);p.built=!p.built});if(d.dag){dag=d.dag;filt='';drawRoutes();drawDay()}if(d.meer){meer=!meer;draw()}if(d.av!==undefined)change(()=>P(+d.id).av=d.av);if(d.st!==undefined)change(()=>P(+d.id).st=d.st);if(d.filt){filt=filt===d.filt?'':d.filt;drawDay()}
+ if(d.built)change(()=>{const p=P(+d.built);p.built=!p.built});if(d.dag){dag=d.dag;filt='';alles='';laatst=null;drawRoutes();drawDay()}
+ if(d.waar)waar(P(+d.waar));if(d.alles){alles=alles===d.alles?'':d.alles;drawVol()}
+ if(d.doe!==undefined){const p=P(+d.id),k=d.k,v=d.doe;laatst={id:p.id,k,o:p[k],t:`${p.name}: ${{lost:'is er',weg:'auto is weg',niet:'komt niet','':'komt toch',laden:'auto is er',thuis:'plek is leeg'}[v]}`};if($('vq').value)$('vq').value='';change(()=>p[k]=v);scrollTo(0,0)}
+ if(d.herstel&&laatst){const l=laatst,p=P(l.id);laatst=null;if(p)change(()=>p[l.k]=l.o);else drawVol()}if(d.meer){meer=!meer;draw()}if(d.av!==undefined)change(()=>P(+d.id).av=d.av);if(d.st!==undefined)change(()=>P(+d.id).st=d.st);if(d.filt){filt=filt===d.filt?'':d.filt;drawDay()}
  if(d.delg)change(()=>S.gates=S.gates.filter(g=>g.id!==+d.delg));if(d.delp)change(()=>S.powers.splice(+d.delp,1));if(d.dell)change(()=>S.lanes.splice(+d.dell,1));
  if(d.go){sel=+d.go;draw()}});
 $('q').oninput=drawDay;
@@ -332,11 +366,11 @@ function draw(){
  $('lanes').innerHTML=S.lanes.map((l,i)=>`<li><span>${num(Math.hypot(l.x2-l.x1,l.y2-l.y1))} meter lang</span><button data-dell="${i}" aria-label="Doorgang ${i+1} weghalen">Weg</button></li>`).join('')||'<li>Nog geen doorgang</li>';
  $('powers').innerHTML=S.powers.map((q,i)=>`<li><span>Stroompunt ${i+1}</span><button data-delp="${i}" aria-label="Stroompunt ${i+1} weghalen">Weg</button></li>`).join('')||'<li>Nog geen stroompunt</li>';
  drawRoutes();drawBuild();drawDay()}
-function show(){const V=['plattegrond','aanrijden','kramen','marktdag'],h=V.includes(location.hash.slice(1))?location.hash.slice(1):V[0];for(const v of V)$('v-'+v).hidden=v!==h;document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));setView()}
+function show(){const V=['plattegrond','aanrijden','kramen','marktdag','vrijwilliger'],h=V.includes(location.hash.slice(1))?location.hash.slice(1):V[0];for(const v of V)$('v-'+v).hidden=v!==h;document.body.classList.toggle('vol',h==='vrijwilliger');if(h!=='vrijwilliger')laatst=null;document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));setView()}
 addEventListener('hashchange',show);
 if(self!==top)document.querySelectorAll('.solo').forEach(e=>e.hidden=true);
 const ro=new ResizeObserver(setView);ro.observe(map);
-setInterval(()=>{if(!$('v-marktdag').hidden)drawDay()},60000);
+setInterval(()=>{if(!$('v-marktdag').hidden||!$('v-vrijwilliger').hidden)drawDay()},60000);
 show();draw();
 }
 </script>
